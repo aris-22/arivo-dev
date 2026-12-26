@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.16 (26 Des 2026)
+
+- Pengingat beranda pindah ke atas tab agar tidak tertutup dock.
+
 ## 1.9.15 (26 Des 2026)
 
 - Beranda portrait: tidak lagi terpotong, konten bisa digulir.
