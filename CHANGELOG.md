@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.7.4 (26 Des 2026)
+
+- Aman dibelanjakan per hari dibatasi saldo di luar Dana Darurat, dan tidak lagi mengurangkan Dana Darurat dari sisa pemasukan.
+
 ## 1.7.3 (26 Des 2026)
 
 - Pengeluaran dari akun Dana Darurat diberi tanda "pakai Dana Darurat" di riwayat. Tanda ini ikut berubah bila pengeluarannya pindah ke akun lain.
