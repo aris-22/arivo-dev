@@ -639,7 +639,11 @@
   $('app').onclick = ev => { if (ev.target === $('app')) closeForm(); };
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && view === 'add') closeForm(); });
   const openHistory = preset => { txPage.open(preset); show('history'); };
-  $('settingsBtn').onclick = $('accManage').onclick = () => show('settings');
+  $('accManage').onclick = () => show('settings');
+  const portrait = matchMedia('(orientation:portrait)');
+  $('settingsBtn').onclick = () => { if (!portrait.matches) return show('settings'); $('quickMenu').classList.toggle('hide'); };
+  $('qmSettings').onclick = () => { $('quickMenu').classList.add('hide'); show('settings'); };
+  document.addEventListener('click', ev => { if (!ev.target.closest('#quickMenu,#settingsBtn')) $('quickMenu').classList.add('hide'); });
   $('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'history') txPage.open({}); show(b.dataset.v); };
   $('by').onclick = e => { if (e.target.dataset.v) { rBy = e.target.dataset.v; renderReport(); } };
   $('kind').onclick = e => { if (e.target.dataset.v) { rKind = e.target.dataset.v; renderReport(); } };

@@ -149,10 +149,16 @@ window.Plan = function (ctx) {
       items.push(`🔔 ${b.name} ${rp(b.amount)} ${n < 0 ? `terlambat ${-n} hari` : n ? `jatuh tempo ${n} hari lagi` : 'jatuh tempo hari ini'}`);
     }));
     const last = db().transactions.reduce((a, t) => t.date > a && t.date <= now ? t.date : a, '');
-    const flags = items.map(t => el('div', 'flag', t));
-    if (ctx.checkDue()) flags.push(button('flag', '⚖️ Waktunya cek saldo mingguan. Ketuk di sini.', () => ctx.openCheck()));
-    if (last && Ledger.daysBetween(last, now) >= 2) flags.push(el('div', 'flag', `📝 Belum ada catatan sejak ${dmy(last)}.`));
+    const build = () => {
+      const flags = items.map(t => el('div', 'flag', t));
+      if (ctx.checkDue()) flags.push(button('flag', '⚖️ Waktunya cek saldo mingguan. Ketuk di sini.', () => { $('quickMenu').classList.add('hide'); ctx.openCheck(); }));
+      if (last && Ledger.daysBetween(last, now) >= 2) flags.push(el('div', 'flag', `📝 Belum ada catatan sejak ${dmy(last)}.`));
+      return flags;
+    };
+    const flags = build(), menu = build();
     $('reminders').replaceChildren(...flags);
+    $('qmList').replaceChildren(...(menu.length ? menu : [el('div', 'mute', 'Tidak ada pengingat.')]));
+    $('settingsBtn').classList.toggle('due', flags.length > 0);
     const day = now.replace(/-/g, '');
     $('dailyCal').href = gcal('Catat pengeluaran di Arivo', `${day}T214500/${day}T220000`, 'RRULE:FREQ=DAILY');
   }

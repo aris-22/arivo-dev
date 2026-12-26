@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.17 (26 Des 2026)
+
+- Portrait: pengingat pindah ke menu tombol di samping Catat Transaksi.
+
 ## 1.9.16 (26 Des 2026)
 
 - Pengingat beranda pindah ke atas tab agar tidak tertutup dock.
