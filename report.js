@@ -166,7 +166,7 @@ window.Report = function (ctx) {
     y += 2; text(`Kekayaan bersih saat ini: ${rp(totalBal + inv)} (akun ${rp(totalBal)} + investasi ${rp(inv)}).`, 10, { bold: true });
 
     section('Daftar semua transaksi periode ini', 'Rincian lengkap sebagai bukti angka di atas, terbaru lebih dulu. Termasuk transfer, tabungan, dan penyesuaian.');
-    const kinds = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Sesuaikan' };
+    const kinds = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Sesuaikan', claim: 'Talangan' };
     table(['Tanggal', 'Jenis', 'Akun', 'Vendor / keterangan', 'Kategori', 'Nominal'], [...mine].sort((a, b) => b.date.localeCompare(a.date)).map(t =>
       [fmt(t.date, { day: '2-digit', month: '2-digit' }), kinds[t.type], t.type === 'transfer' ? `${accName(data, t.account_id)} -> ${accName(data, t.to_account_id)}` : accName(data, t.account_id), [t.vendor, t.note].filter(Boolean).join(' - ') || '-', cat(t.category_id).name || '-', rp(t.amount)]), [15, 19, 30, 56, 34, 28], [5]);
 

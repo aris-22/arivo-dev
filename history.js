@@ -3,7 +3,7 @@ window.TxPage = function (ctx) {
   const { $, el, rp } = ctx;
   const fmt = (d, o) => new Date(d + 'T00:00').toLocaleDateString('id-ID', o || { day: 'numeric', month: 'short', year: 'numeric' });
   const RANGES = [['period', 'Periode'], ['7', '7 hari'], ['30', '30 hari'], ['90', '3 bulan'], ['year', 'Tahun ini'], ['all', 'Semua'], ['custom', 'Pilih tanggal']];
-  const TYPES = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Penyesuaian' };
+  const TYPES = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Penyesuaian', claim: 'Talangan kantor' };
   const EMPTY = () => ({ q: '', type: '', account: '', category: '', min: '', max: '', sort: 'new', range: 'period', shift: 0, from: '', to: '' });
   const FIELDS = { q: 'search', type: 'searchType', account: 'fAccount', category: 'fCategory', min: 'fMin', max: 'fMax', sort: 'fSort', from: 'fFrom', to: 'fTo' };
   let f = EMPTY(), limit = 100, rows = [];
@@ -103,7 +103,7 @@ window.TxPage = function (ctx) {
     shown.forEach(t => {
       if (byDay && t.date !== day) {
         day = t.date;
-        const net = rows.filter(x => x.date === day).reduce((a, x) => a + (x.type === 'income' ? x.amount : x.type === 'expense' ? -x.amount : 0), 0);
+        const net = rows.filter(x => x.date === day).reduce((a, x) => a + (Ledger.isClaim(x) ? 0 : x.type === 'income' ? x.amount : x.type === 'expense' ? -x.amount : 0), 0);
         const line = el('div', 'dayHead'); line.append(el('span', '', fmt(day, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })), el('span', 'num', net ? (net > 0 ? '+' : '') + rp(net) : ''));
         nodes.push(line);
       }

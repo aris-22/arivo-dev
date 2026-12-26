@@ -52,6 +52,8 @@ function ringkasTabungan_(tx, state) {
   const linked = (state.goals || []).map(g => ((state.accounts || []).find(a => a.id === g.account_id) || {}).name).filter(Boolean);
   const save = (t, v) => Object.assign({}, t, { jenis: 'save', nominal: v });
   return tx.map(t => {
+    const tags = String(t.tag || '').split(','); // talangan kantor dan penggantiannya bukan pengeluaran/pemasukan
+    if ((t.jenis === 'expense' && tags.indexOf('talangan') >= 0) || (t.jenis === 'income' && tags.indexOf('ganti') >= 0)) return Object.assign({}, t, { jenis: 'claim' });
     if (t.jenis === 'transfer') { const d = (linked.indexOf(t.ke_akun) >= 0 ? 1 : 0) - (linked.indexOf(t.akun) >= 0 ? 1 : 0); return d ? save(t, d * t.nominal) : t; }
     if (t.jenis === 'expense' && t.kategori === 'Emergency Fund' && linked.indexOf(t.akun) < 0) return save(t, t.nominal);
     if (t.jenis === 'income' && names.indexOf(low(t.vendor)) >= 0) return save(t, -t.nominal);

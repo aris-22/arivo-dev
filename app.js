@@ -54,6 +54,7 @@
   const keepJson = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) {} };
   const loadSync = () => loadJson('bukukas-sync');
   const FULL = 'Penyimpanan perangkat penuh, perubahan belum tersimpan di sini.';
+  let claims = { renderBanner() {} };
   let changed = null, checkDue = () => false, openCheck = null;
   let plan = null, ux = null, home = null, extra = null, txPage = null, assets = null, io = null, back = 'home';
   let db = { accounts: [], categories: [], transactions: [], bills: [], budgets: [], goals: [] }, type = 'expense', editing = null, store;
@@ -193,20 +194,37 @@
     $('suggestWrap').classList.toggle('hide', !list.length);
   }
 
+  // Centang talangan: pada pengeluaran "Diganti kantor", pada pemasukan "penggantian dari kantor"
+  function claimFields() {
+    $('claimWrap').classList.toggle('hide', type !== 'expense' && type !== 'income');
+    $('claimLabel').textContent = type === 'income' ? 'Ini penggantian dari kantor' : 'Diganti kantor';
+    $('claimPaidWrap').classList.toggle('hide', !(type === 'expense' && $('claim').checked && editing));
+  }
   function setType(t) {
     type = t; $('form').dataset.type = t;
     [...$('types').children].forEach(b => b.classList.toggle('on', b.dataset.t === t));
     document.querySelectorAll('.f-transfer').forEach(e => e.classList.toggle('hide', t !== 'transfer'));
     document.querySelectorAll('.f-save').forEach(e => e.classList.toggle('hide', t !== 'save'));
     document.querySelectorAll('.f-cat').forEach(e => e.classList.toggle('hide', t !== 'expense' && t !== 'income'));
+    claimFields();
     $('amtLabel').textContent = t === 'adjust' ? 'Saldo sebenarnya sekarang (Rp)' : 'Nominal (Rp)';
     fillCategories(t);
     suggest();
     if (plan) plan.hint();
   }
 
+  function claimTags() {
+    const old = (editing && editing.tags) || [], rest = old.filter(x => x !== 'talangan' && x !== 'ganti' && x !== 'cair' && !x.startsWith('cair:'));
+    if (!$('claim').checked) return rest;
+    if (type === 'income') return rest.concat('ganti');
+    if (type !== 'expense') return rest;
+    if (!editing || !$('claimPaid').checked) return rest.concat('talangan');
+    const paid = !Ledger.pendingClaims(db.transactions).some(x => x.id === editing.id) && old.find(x => x.startsWith('cair:'));
+    return rest.concat('talangan', paid || 'cair');
+  }
   function reset() {
     editing = null; $('vendor').value = $('amount').value = $('note').value = $('fee').value = '';
+    $('claim').checked = $('claimPaid').checked = false;
     $('date').value = today(); $('formTitle').textContent = 'New Transaction';
     $('del').classList.add('hide'); $('cancel').classList.add('hide'); $('del').textContent = 'Hapus';
     [...$('types').children].forEach(b => b.disabled = false);
@@ -221,6 +239,7 @@
     // Penyesuaian diedit sebagai selisih, bukan saldo
     $('amount').value = (t.type === 'save' ? Math.abs(t.amount) : t.amount).toLocaleString('id-ID');
     if (t.type === 'save') { $('goal').value = t.goal_id || ''; $('saveDir').value = t.amount < 0 ? 'out' : 'in'; }
+    $('claim').checked = Ledger.isClaim(t); $('claimPaid').checked = t.type === 'expense' && Ledger.isClaim(t) && !Ledger.pendingClaims(db.transactions).some(x => x.id === t.id); claimFields();
     $('feeWrap').classList.add('hide'); plan.hint(); if (t.type === 'adjust') $('amtLabel').textContent = 'Selisih penyesuaian (Rp)';
     [...$('types').children].forEach(b => b.disabled = true);
     $('formTitle').textContent = 'Edit Transaction'; $('del').classList.remove('hide'); $('cancel').classList.remove('hide');
@@ -232,7 +251,7 @@
     const acc = name(db.accounts, t.account_id);
     const title = t.type === 'transfer' ? `${acc} → ${name(db.accounts, t.to_account_id)}`
       : t.type === 'adjust' ? 'Penyesuaian saldo' : t.type === 'save' ? `${t.amount < 0 ? 'Tarik dari' : 'Setor ke'} ${goalName(t.goal_id)}` : (t.vendor || name(db.categories, t.category_id));
-    const sub = [t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, ...(t.tags || []).map(x => '#' + x)].filter(Boolean).join(' · ');
+    const sub = [t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, Ledger.isClaim(t) ? (t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
     const row = el('div', 'row'), left = el('div');
     left.append(el('div', '', title), el('div', 'mute', sub));
     const minus = t.type === 'expense' || t.amount < 0;
@@ -258,6 +277,7 @@
       $('balances').append(more);
     }
     plan.renderReminders();
+    claims.renderBanner();
     home.render();
     txPage.render();
     assets.render();
@@ -788,6 +808,7 @@
     $('fab').addEventListener('click', quickPay);
     let added = true; try { added = !!localStorage.getItem('bukukas-emoney'); } catch (e) {}
     if (!added) ensureCard().then(() => localStorage.setItem('bukukas-emoney', '1')).catch(e => console.error(e));
+    claims = Claims({ $, el, rp, today, dmy, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
     const check = Check({ $, el, rp, today, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
     checkDue = () => check.due(); openCheck = () => check.open(true);
     // ---- Sinkron Google Sheets ----
@@ -902,6 +923,7 @@
     if (last) { $('category').value = last.category_id; plan.hint(); }
   };
   $('amount').oninput = () => { suggest(); plan.hint(); };
+  $('claim').onchange = () => { claimFields(); plan.hint(); };
   $('cancel').onclick = () => { reset(); $('msg').textContent = ''; leaveForm(); };
   $('del').onclick = async () => { // dua kali ketuk untuk menghapus
     if ($('del').textContent === 'Hapus') return void ($('del').textContent = 'Ketuk lagi untuk menghapus');
@@ -928,7 +950,7 @@
     if (fee === null) return void ($('msg').textContent = 'Biaya admin tidak valid.');
     const cat = type === 'expense' || type === 'income';
     const t = { date: $('date').value, type, account_id, to_account_id: to, amount,
-      category_id: cat ? $('category').value : null, vendor: cat ? $('vendor').value.trim() : '', note: $('note').value.trim(), tags: (editing && editing.tags) || [] };
+      category_id: cat ? $('category').value : null, vendor: cat ? $('vendor').value.trim() : '', note: $('note').value.trim(), tags: claimTags() };
     if (type === 'save') Object.assign(t, { goal_id: $('goal').value });
     if (editing) Object.assign(t, { id: editing.id, bill_id: editing.bill_id || null, bill_month: editing.bill_month || null, ...Object.fromEntries(['source', 'merchant', 'demo'].filter(k => editing[k]).map(k => [k, editing[k]])) });
     const newName = $('newCat').value.trim(), isNew = cat && $('category').value === 'new';

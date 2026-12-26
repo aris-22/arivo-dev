@@ -1,5 +1,11 @@
 # Riwayat perubahan
 
+## 1.7.0 (26 Des 2026)
+
+- Talangan kantor: centang "Diganti kantor" saat mencatat. Tidak dihitung sebagai pengeluaran, dan penggantiannya tidak dihitung pemasukan.
+- Daftar yang belum diganti, ekspor CSV untuk klaim, dan catat pencairan ke akun mana pun.
+- Pemasukan "Reimburse" lama bisa ditandai sebagai penggantian.
+
 ## 1.6.2 (26 Des 2026)
 
 - Khusus DEV: tombol "Samakan dengan production (buang data uji)" di Google Sheets Sync. Production hanya dibaca.

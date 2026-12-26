@@ -33,6 +33,15 @@ Pengingat malam opsional: **Settings > Reminders > Ingatkan catat tiap 21.45** m
 - **Shortcut iPhone:** lihat [notifikasi.md](notifikasi.md).
 - **Email bank:** otomatis. Untuk memeriksa sekarang: **Settings > Sinkron > Periksa email bank sekarang**.
 
+
+## Talangan kantor
+
+1. Saat mencatat biaya untuk klien, centang **Diganti kantor**. Saldo berkurang, tetapi tidak dihitung pengeluaran.
+2. Yang belum diganti tampil di beranda dan di Settings > **Talangan kantor**. Tidak ada batas waktu.
+3. **Ekspor CSV untuk klaim** bila perlu lampiran.
+4. Saat uang cair, pilih transaksinya, akun penerima, lalu **Sudah diganti**. Tidak perlu mencatat pemasukan lagi.
+5. Ditolak kantor: buka transaksinya dari History dan hapus centangnya.
+
 ## Draf
 Draf dari email dan Shortcut belum dihitung ke saldo. Periksa nominal, akun, kategori, dan tanggal, lalu **Simpan**. Draf yang tidak perlu dibuang.
 

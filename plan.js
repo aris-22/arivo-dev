@@ -87,7 +87,7 @@ window.Plan = function (ctx) {
       const old = db().transactions.find(t => t.id === ctx.editingId()), back = old && old.account_id === from && old.type !== 'income' ? old.amount : 0;
       box.append(el('div', 'near', `🛟 Ini memakai ${g.name}${amount ? `. Sisa ${rp(savedOf(g) + back - amount)} setelah ini` : ` (${rp(savedOf(g))})`}`));
     });
-    if (type !== 'expense') return;
+    if (type !== 'expense' || $('claim').checked) return;
     const c = cat($('category').value), date = $('date').value || ctx.today(), typed = Ledger.parseAmount($('amount').value.trim()) || 0;
     const list = db().budgets.filter(b => !isSaving(b) && (b.scope === 'total' || (b.scope === 'bucket' ? !!c.name && Ledger.bucketOf(c) === b.name : b.scope === 'group' ? b.name === c.grp : b.name === c.name)));
     list.forEach(b => {
