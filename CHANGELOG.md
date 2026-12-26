@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.5 (26 Des 2026)
+
+- Saldo akun dan tab di kolom kanan menyesuaikan lebar.
+
 ## 1.9.4 (26 Des 2026)
 
 - Kolom kanan dirapatkan: saldo akun, tab, daftar transaksi, dan pengingat.
