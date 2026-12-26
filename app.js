@@ -630,7 +630,7 @@
     fitDock();
     if (v === 'home' && home) home.fit();
     if (v === 'assets' && assets) assets.auto();
-    if (!returning) scrollTo(0, 0);
+    if (!returning) { scrollTo(0, 0); $('settingsBtn').classList.remove('gone'); }
   }
   // Tinggi dock dipakai beranda dan toast
   const fitDock = () => document.documentElement.style.setProperty('--dock', $('dock').offsetHeight + 6 + 'px');
@@ -645,6 +645,13 @@
   $('accManage').onclick = () => show('settings');
   const portrait = matchMedia('(orientation:portrait)');
   $('settingsBtn').onclick = () => { if (!portrait.matches) return show('settings'); $('quickMenu').classList.toggle('hide'); };
+  let lastY = 0;
+  addEventListener('scroll', () => {
+    const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
+    if (y > 8 && Math.abs(y - lastY) < 8) return;
+    $('settingsBtn').classList.toggle('gone', y > 8 && y > lastY && $('quickMenu').classList.contains('hide'));
+    lastY = y;
+  }, { passive: true });
   $('qmSettings').onclick = () => { $('quickMenu').classList.add('hide'); show('settings'); };
   document.addEventListener('click', ev => { if (!ev.target.closest('#quickMenu,#settingsBtn')) $('quickMenu').classList.add('hide'); });
   $('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'history') txPage.open({}); show(b.dataset.v); };

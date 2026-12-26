@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.20 (27 Des 2026)
+
+- Portrait: tombol menu cukup ikon ⋮ tanpa latar, dan tersembunyi saat layar digulir ke bawah (tetap tampil kalau ada pengingat).
+
 ## 1.9.19 (26 Des 2026)
 
 - Reports: perubahan Selisih ditulis dalam rupiah, bukan persen.
