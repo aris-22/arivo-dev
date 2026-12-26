@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.12 (26 Des 2026)
+
+- Beranda: tata letak responsif untuk HP dan tablet.
+
 ## 1.9.11 (26 Des 2026)
 
 - Riwayat landscape: ringkasan sejajar dengan pencarian.
