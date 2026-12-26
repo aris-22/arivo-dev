@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.9.1 (26 Des 2026)
+
+- Grafik beranda diganti garis mengikuti periode yang dipilih.
+- Total saldo kembali di kiri atas. Pengingat dipindah ke bawah.
+
 ## 1.9.0 (26 Des 2026)
 
 - Rekap talangan kantor di filter Talangan kantor.
