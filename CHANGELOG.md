@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.10 (26 Des 2026)
+
+- Reports landscape: rentang waktu wrap, tombol PDF lebih kecil.
+
 ## 1.9.9 (26 Des 2026)
 
 - Riwayat landscape: kartu ringkasan sejajar, rentang waktu di tengah, tombol lebih kecil, filter kategori bisa diketik.
