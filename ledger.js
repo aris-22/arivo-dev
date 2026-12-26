@@ -1,0 +1,121 @@
+// Perhitungan murni (tanpa DOM), nominal selalu bilangan bulat rupiah.
+(function (root) {
+  function balances(accounts, txs) {
+    const b = {};
+    accounts.forEach(a => { b[a.id] = a.opening || 0; });
+    txs.forEach(t => {
+      if (t.type === 'income' || t.type === 'adjust') b[t.account_id] += t.amount; // adjust boleh negatif
+      else if (t.type === 'expense' || t.type === 'save') b[t.account_id] -= t.amount; // save negatif = tarik
+      else if (t.type === 'transfer') { b[t.account_id] -= t.amount; b[t.to_account_id] += t.amount; }
+    });
+    return b;
+  }
+  function monthSummary(txs, month) { // transfer dan penyesuaian tidak dihitung
+    let income = 0, expense = 0;
+    txs.filter(t => (t.period || t.date).startsWith(month)).forEach(t => {
+      if (t.type === 'income') income += t.amount;
+      if (t.type === 'expense') expense += t.amount;
+    });
+    return { income, expense };
+  }
+  // Rincian satu bulan menurut kunci (kategori/akun/vendor), terbesar dulu, plus total bulan sebelumnya per kunci
+  function breakdown(txs, month, kind, keyOf) {
+    const sum = m => {
+      const out = new Map();
+      txs.filter(t => t.type === kind && (t.period || t.date).startsWith(m)).forEach(t => out.set(keyOf(t), (out.get(keyOf(t)) || 0) + t.amount));
+      return out;
+    };
+    const now = sum(month), prev = sum(shiftMonth(month, -1));
+    const total = [...now.values()].reduce((a, b) => a + b, 0);
+    const rows = [...now].map(([key, amount]) => ({ key, amount, share: amount / total, change: change(amount, prev.get(key) || 0) }))
+      .sort((a, b) => b.amount - a.amount);
+    return { total, rows };
+  }
+  function shiftMonth(month, n) {
+    const [y, m] = month.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + n, 1));
+    return d.toISOString().slice(0, 7);
+  }
+  // Periode gajian diberi nama bulan tempat ia berakhir: gajian tgl 30, "Januari" = 30 Des s.d. 29 Jan.
+  // payday <= 1 berarti bulan kalender.
+  function dayIn(month, day) {
+    const [y, m] = month.split('-').map(Number), last = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    return `${month}-${String(Math.min(day, last)).padStart(2, '0')}`;
+  }
+  const addDays = (date, n) => new Date(Date.parse(date) + n * 864e5).toISOString().slice(0, 10);
+  const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
+  function periodOf(date, payday) {
+    const m = date.slice(0, 7);
+    return payday > 1 && date >= dayIn(m, payday) ? shiftMonth(m, 1) : m;
+  }
+  function periodRange(month, payday) {
+    return payday > 1 ? { start: dayIn(shiftMonth(month, -1), payday), end: addDays(dayIn(month, payday), -1) }
+      : { start: month + '-01', end: dayIn(month, 31) };
+  }
+  // Jatuh tempo sebuah tagihan sampai tanggal `until`. Bulanan: satu per bulan sejak jatuh tempo pertama.
+  function billDues(bill, until) {
+    const out = [], day = Number(bill.due.slice(8));
+    for (let m = bill.due.slice(0, 7); ; m = shiftMonth(m, 1)) {
+      const date = bill.monthly ? dayIn(m, day) : bill.due;
+      if (date > until) return out;
+      out.push({ month: m, date });
+      if (!bill.monthly) return out;
+    }
+  }
+  function change(now, prev) { return prev ? Math.round((now - prev) / Math.abs(prev) * 100) : null; }
+  function parseAmount(s) {
+    const clean = String(s).trim().replace(/^rp\s*/i, '');
+    if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(clean)) return null;
+    return Number(clean.replace(/\./g, ''));
+  }
+  // Terkumpul untuk sebuah target: saldo akun yang diikuti, atau saldo awal ditambah setorannya
+  const goalSaved = (g, accounts, txs) => g.account_id && accounts.some(a => a.id === g.account_id)
+    ? balances(accounts, txs)[g.account_id]
+    : g.opening + txs.filter(t => t.type === 'save' && t.goal_id === g.id).reduce((x, t) => x + t.amount, 0);
+  // Titik ribuan saat mengetik. Teks yang berisi huruf atau koma dibiarkan apa adanya.
+  function groupTyping(value, caret) {
+    if (!/^-?[\d.]*$/.test(value)) return null;
+    const sign = value[0] === '-' ? '-' : '', digits = value.replace(/\D/g, '');
+    const text = sign + digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    let left = value.slice(0, caret).replace(/\D/g, '').length, pos = sign.length;
+    while (left && pos < text.length) if (text[pos++] !== '.') left--;
+    return { text, pos };
+  }
+  // 50/30/20: Keinginan dan Tabungan didaftar, sisanya Kebutuhan
+  const WANT_GROUPS = ['Shopping', 'Entertainment', 'Travel', 'Other Services'];
+  const WANT_NAMES = ['Jajan', 'Coffee Shop', 'Restaurant', 'Fast Food', 'Food delivery', 'Alcoholic Beverages', 'Bakery & Cake Shop'];
+  const bucketOf = c => c.name === 'Emergency Fund' || c.grp === 'Investment' ? 'Tabungan' : WANT_GROUPS.includes(c.grp) || WANT_NAMES.includes(c.name) ? 'Keinginan' : 'Kebutuhan';
+
+  // Pengeluaran yang berulang kira-kira sebulan sekali dengan nominal mirip
+  function recurring(transactions, categories, today, bills, skip) {
+    const groups = new Map(), taken = bills.map(b => b.name.toLowerCase());
+    transactions.forEach(t => {
+      if (t.type !== 'expense' || t.bill_id || t.date > today) return;
+      const name = (t.vendor || '').trim() || (categories.find(c => c.id === t.category_id) || {}).name;
+      if (!name) return;
+      const key = name.toLowerCase();
+      if (!groups.has(key)) groups.set(key, { key, name, rows: [] });
+      groups.get(key).rows.push(t);
+    });
+    const found = [];
+    groups.forEach(g => {
+      if (taken.includes(g.key) || skip.includes(g.key)) return;
+      const rows = g.rows.sort((a, b) => a.date.localeCompare(b.date)), n = rows.length;
+      if (n < 2 || !rows.slice(1).every((t, i) => { const d = daysBetween(rows[i].date, t.date); return d >= 24 && d <= 38; })) return;
+      const sorted = rows.map(t => t.amount).sort((a, b) => a - b), mid = sorted[Math.floor((n - 1) / 2)];
+      const slack = n > 2 ? .2 : .1, last = rows[n - 1];
+      if (mid < 10000 || sorted.some(v => Math.abs(v - mid) > mid * slack) || daysBetween(last.date, today) > 45) return;
+      const day = Number(last.date.slice(8));
+      let month = last.date.slice(0, 7), due;
+      do {
+        month = shiftMonth(month, 1);
+        const size = new Date(Date.UTC(+month.slice(0, 4), +month.slice(5), 0)).getUTCDate();
+        due = `${month}-${String(Math.min(day, size)).padStart(2, '0')}`;
+      } while (due < today);
+      found.push({ key: g.key, name: g.name, amount: last.amount, count: n, due, category_id: last.category_id, account_id: last.account_id });
+    });
+    return found.sort((a, b) => b.amount - a.amount).slice(0, 5);
+  }
+
+  const api = { bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, periodOf, periodRange, billDues, daysBetween, addDays };
+  if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
+})(this);

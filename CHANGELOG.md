@@ -1,0 +1,60 @@
+# Riwayat perubahan
+
+## 1.5.2 (26 Des 2026)
+- Kolom nominal memberi titik ribuan otomatis saat diketik, termasuk saat mengubah data lama.
+- Target tabungan bisa mengikuti saldo sebuah akun, misalnya dana darurat di Sea Bank.
+- Peringatan saat belanja atau transfer keluar dari akun tersebut.
+- Akun bersaldo nol tidak tampil di beranda (tampilkan lewat tombol "+N kosong"), dan kategori bisa disembunyikan.
+
+## 1.5.1 (26 Des 2026)
+- Dokumentasi: panduan pengguna dan dokumen operasional.
+- Apps Script: laporan PDF disimpan di folder `Laporan`, dan cadangan mingguan di folder `Cadangan`.
+- Tombol cepat KRL, LRT, dan parkir memakai nominal yang paling sering, bukan yang terakhir.
+- Layar iPhone tidak lagi membesar sendiri saat mengetuk kolom isian.
+- Apps Script: transfer GoPay ke rekening sendiri tidak lagi terbaca sebagai pengeluaran dari bank tujuan.
+- Apps Script: kiriman Shortcut tetap diterima bila kunci menempel dengan teksnya.
+- Apps Script: batang grafik di PDF laporan bulanan tampil.
+
+## 1.5.0 (26 Des 2026)
+- Aplikasi bisa dibuka dan mencatat tanpa internet, lalu terkirim saat online.
+- Sinkron jauh lebih ringan: hanya mengambil yang berubah.
+- Pemberitahuan versi baru, tanpa campuran file lama dan baru.
+- Cek saldo mingguan.
+- Panduan Shortcut iPhone yang lebih singkat, lengkap dengan tombol salin.
+- Laporan bulanan otomatis ke email dan Google Drive.
+- Apps Script: `pull` bertahap (`known`), kiriman teks `arivo:<kunci>` dari Shortcut, dan `Laporan.gs`. Perlu deploy versi baru.
+
+## 1.4.1 (26 Des 2026)
+- Perubahan dari dua perangkat digabung, tidak saling menimpa.
+- Penyimpanan HP penuh tidak lagi berisiko menghapus data di Sheets, dan ada peringatannya.
+- Pilihan akun di form tidak berubah saat sinkron selesai.
+- Transaksi dari email tetap ingat merchant aslinya setelah diubah.
+- Baris Sheet yang belum lengkap dilewati, saldo tetap benar.
+- Apps Script: ganti nama akun ditulis sekali jalan; nominal "25.000" yang diketik di Sheet terbaca benar. Perlu deploy versi baru.
+
+## 1.4.0 (26 Des 2026)
+- Nomor versi dan riwayat perubahan di Settings.
+- Beranda kembali pas satu layar (sebelumnya lebih tinggi 4px sejak 1.3.1).
+
+## 1.3.1 (26 Des 2026)
+- Logo Arivo di bagian atas diberi alas putih agar jelas di latar gelap.
+
+## 1.3.0 (26 Des 2026)
+- Logo bank dan merchant ikut tersinkron ke semua perangkat.
+
+## 1.2.0 (26 Des 2026)
+- Menu History dengan filter dan ekspor; akun diurutkan berdasarkan saldo.
+- Menu Assets dengan harga pasar otomatis, dan menu Settings.
+- Dashboard satu layar, latar aurora, menu bawah liquid glass.
+- Report: rentang waktu, rincian dari grafik, dan ekspor PDF.
+- Draf dari teks notifikasi lewat iPhone Shortcut (docs/notifikasi.md).
+
+## 1.1.0 (26 Des 2026)
+- Logo dan ikon aplikasi Arivo, termasuk ikon layar utama.
+- Warna tema disesuaikan: emerald dan navy.
+
+## 1.0.0 (26 Des 2026)
+- Rilis pertama Arivo (sebelumnya "Buku Kas").
+- Aplikasi web di GitHub Pages, sinkron ke Google Sheets, draf otomatis dari email BTN dan BNI.
+- Judul menu dan halaman berbahasa Inggris.
+- Dokumentasi: README dan referensi API.
