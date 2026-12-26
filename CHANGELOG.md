@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.11 (26 Des 2026)
+
+- Riwayat landscape: ringkasan sejajar dengan pencarian.
+
 ## 1.9.10 (26 Des 2026)
 
 - Reports landscape: rentang waktu wrap, tombol PDF lebih kecil.
