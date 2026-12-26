@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.8.2 (26 Des 2026)
+
+- Petunjuk grafik mingguan tidak lagi terpotong di layar kecil.
+
 ## 1.8.1 (26 Des 2026)
 
 - Aman dibelanjakan per hari dihitung dari saldo di luar Dana Darurat, dikurangi talangan menunggu. Tanpa anggaran, sisa pemasukan tidak dipakai lagi.
