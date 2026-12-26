@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.14 (26 Des 2026)
+
+- Responsif: rentang waktu Riwayat wrap, tablet portrait lebih lega.
+
 ## 1.9.13 (26 Des 2026)
 
 - Tata letak responsif untuk HP landscape, tablet portrait, dan Reports.
