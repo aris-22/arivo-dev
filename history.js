@@ -59,7 +59,9 @@ window.TxPage = function (ctx) {
     $('activeChips').replaceChildren(...list.map(([key, text]) => {
       const b = el('button', 'on', text + ' ✕'); b.type = 'button'; b.onclick = () => { f[key] = ''; limit = 100; render(); }; return b;
     }));
-    $('filterBtn').textContent = list.length ? `Filter (${list.length})` : 'Filter';
+    const label = list.length ? `Filter (${list.length})` : 'Filter';
+    Icons.label($('filterBtn'), 'funnel', label);
+    $('filterBtn').classList.toggle('due', list.length > 0);
   }
 
   function render() {

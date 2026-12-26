@@ -630,7 +630,7 @@
     fitDock();
     if (v === 'home' && home) home.fit();
     if (v === 'assets' && assets) assets.auto();
-    if (!returning) { scrollTo(0, 0); $('settingsBtn').classList.remove('gone'); }
+    if (!returning) { scrollTo(0, 0); document.body.classList.remove('navgone'); }
   }
   // Tinggi dock dipakai beranda dan toast
   const fitDock = () => document.documentElement.style.setProperty('--dock', $('dock').offsetHeight + 6 + 'px');
@@ -645,15 +645,53 @@
   $('accManage').onclick = () => show('settings');
   const portrait = matchMedia('(orientation:portrait)');
   $('settingsBtn').onclick = () => show('settings');
-  $('bellBtn').onclick = () => $('quickMenu').classList.toggle('hide');
+  $('bellBtn').onclick = () => { closePops('quickMenu'); $('quickMenu').classList.toggle('hide'); };
+  // Portrait: privasi dan pengaturan pindah ke header; landscape: kembali ke dock
+  const closePops = except => ['timePop', 'rTimePop', 'filterBox', 'quickMenu'].forEach(id => {
+    if (id !== except && !(id === 'filterBox' && !portrait.matches)) $(id).classList.add('hide');
+    if (id === 'filterBox') $('filterBtn').setAttribute('aria-expanded', !$(id).classList.contains('hide'));
+  });
+  const placeButtons = () => {
+    if (portrait.matches) {
+      $('rTimeBtn').after($('filterBtn'), $('txCsv'), $('pdfBtn'));
+      $('headBtns').append($('privacy'), $('settingsBtn'));
+      $('timePop').append($('rangeChips'), $('customRange'));
+      $('rTimePop').append($('rChips'), $('rCustom'), $('cycle'));
+      $('quickMenu').before($('filterBox'));
+    } else {
+      document.querySelector('#history .pair').append($('filterBtn'), $('txCsv'));
+      document.querySelector('#history .pair').after($('filterBox'));
+      $('pdfMsg').before($('pdfBtn'));
+      $('txNav').before($('rangeChips')); $('range').after($('customRange'));
+      $('rMonth').parentElement.before($('rChips'), $('rCustom')); $('rRange').before($('cycle'));
+      $('actions').prepend($('privacy')); $('actions').append($('settingsBtn'));
+      document.body.classList.remove('navgone');
+    }
+    ['timePop', 'rTimePop', 'filterBox', 'quickMenu'].forEach(id => $(id).classList.add('hide'));
+    fitDock();
+  };
+  $('timeBtn').onclick = () => { closePops('timePop'); $('timePop').classList.toggle('hide'); };
+  $('rTimeBtn').onclick = () => { closePops('rTimePop'); $('rTimePop').classList.toggle('hide'); };
+  // Memilih rentang (selain atur sendiri) langsung menutup pop-up
+  ['rangeChips', 'rChips'].forEach(id => $(id).addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (b && b.dataset.v !== 'custom' && portrait.matches) closePops();
+  }));
+  portrait.addEventListener('change', placeButtons);
+  placeButtons();
   let lastY = 0;
   addEventListener('scroll', () => {
     const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
     if (y > 8 && Math.abs(y - lastY) < 8) return;
-    $('settingsBtn').classList.toggle('gone', y > 8 && y > lastY);
+    document.body.classList.toggle('navgone', portrait.matches && y > 8 && y > lastY);
     lastY = y;
   }, { passive: true });
-  document.addEventListener('click', ev => { if (!ev.target.closest('#quickMenu,#bellBtn')) $('quickMenu').classList.add('hide'); });
+  // composedPath: isi pop-up bisa digambar ulang saat diklik
+  const POPS = { quickMenu: 'bellBtn', timePop: 'timeBtn', rTimePop: 'rTimeBtn', filterBox: 'filterBtn' };
+  document.addEventListener('click', ev => {
+    const path = ev.composedPath(), open = Object.keys(POPS).find(id => path.includes($(id)) || path.includes($(POPS[id])));
+    closePops(open);
+  });
   $('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'history') txPage.open({}); show(b.dataset.v); };
   $('by').onclick = e => { if (e.target.dataset.v) { rBy = e.target.dataset.v; renderReport(); } };
   $('kind').onclick = e => { if (e.target.dataset.v) { rKind = e.target.dataset.v; renderReport(); } };
@@ -716,7 +754,7 @@
   $('account').addEventListener('change', () => plan.hint());
   async function start() {
     db = await store.load();
-    plan = Plan({ $, el, rp, today, cut, history, checkDue: () => checkDue(), openCheck: () => openCheck(), db: () => db, store: () => store, type: () => type, editingId: () => editing && editing.id,
+    plan = Plan({ $, el, rp, today, cut, history, checkDue: () => checkDue(), openCheck: () => openCheck(), openBills: () => show('bills'), db: () => db, store: () => store, type: () => type, editingId: () => editing && editing.id,
       refresh: () => render(),
       fill: f => {
         show('add'); reset(); setType(f.type); $('date').value = f.date; $('vendor').value = f.vendor; $('amount').value = f.amount.toLocaleString('id-ID');

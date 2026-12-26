@@ -1,7 +1,7 @@
 // Menyimpan aplikasi di perangkat supaya bisa dibuka tanpa internet.
 // Satu versi disimpan utuh, jadi file lama dan baru tidak pernah tercampur. Naikkan VERSI di setiap rilis.
 // Versi development punya cache sendiri supaya tidak menghapus cache production (satu origin).
-const VERSI = '1.9.21', AWALAN = /-dev\//.test(self.location.pathname) ? 'arivodev-' : 'arivo-', NAMA = AWALAN + VERSI;
+const VERSI = '1.9.22', AWALAN = /-dev\//.test(self.location.pathname) ? 'arivodev-' : 'arivo-', NAMA = AWALAN + VERSI;
 const FILES = ['index.html', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-180.png', 'icons/icon-192.png', 'config.js', 'ledger.js', 'charts.js', 'plan.js', 'gopay.js', 'generic.js', 'import.js', 'manage.js', 'ux.js',
   'home.js', 'history.js', 'prices.js', 'assets.js', 'report.js', 'insights.js', 'shell.js', 'brand.js', 'io.js', 'livin.js', 'sync.js', 'phone.js', 'check.js', 'claims.js', 'app.js', 'vendor/jspdf.umd.min.js'];
 self.addEventListener('install', e => e.waitUntil(caches.open(NAMA).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))));

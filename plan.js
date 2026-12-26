@@ -150,7 +150,7 @@ window.Plan = function (ctx) {
     }));
     const last = db().transactions.reduce((a, t) => t.date > a && t.date <= now ? t.date : a, '');
     const build = () => {
-      const flags = items.map(t => el('div', 'flag', t));
+      const flags = items.map(t => button('flag', t, () => { $('quickMenu').classList.add('hide'); ctx.openBills(); }));
       if (ctx.checkDue()) flags.push(button('flag', '⚖️ Waktunya cek saldo mingguan. Ketuk di sini.', () => { $('quickMenu').classList.add('hide'); ctx.openCheck(); }));
       if (last && Ledger.daysBetween(last, now) >= 2) flags.push(el('div', 'flag', `📝 Belum ada catatan sejak ${dmy(last)}.`));
       return flags;

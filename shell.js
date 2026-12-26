@@ -12,6 +12,8 @@ window.Icons = (() => {
     moon: 'M21 13A9 9 0 1 1 11 3a7 7 0 0 0 10 10z',
     camera: 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6z',
     paste: 'M9 4h6v3H9zM9 5H6v16h12V5h-3M9 12h6M9 16h4',
+    calendar: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4',
+    funnel: 'M4 5h16l-6 7v6l-4 2v-8z',
     bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4',
     gear: 'M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4',
     history: 'M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01',
@@ -33,6 +35,8 @@ window.Shell = function (ctx) {
   [...$('nav').children].forEach(b => { const span = document.createElement('span'); span.textContent = b.textContent; b.replaceChildren(Icons.make(b.dataset.v), span); });
   Icons.label($('settingsBtn'), 'gear');
   Icons.label($('bellBtn'), 'bell');
+  Icons.label($('timeBtn'), 'calendar');
+  Icons.label($('rTimeBtn'), 'calendar');
   Icons.label($('shotBtn'), 'camera', 'Impor screenshot riwayat bank / e-wallet');
   Icons.label($('manageBtn'), 'gear', 'Kelola akun & kategori');
   const open = on => { $('chooser').classList.toggle('hide', !on); if (on) $('chooser').querySelector('[data-pick]').focus(); };
