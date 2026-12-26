@@ -74,7 +74,8 @@ window.Home = function (ctx) {
     const stats = el('div', 'stats');
     stats.append(tile('inc', 'Pemasukan', sum.income, vs(sum.income, before.income), list('income')),
       tile('exp', 'Pengeluaran', sum.expense, vs(sum.expense, before.expense), list('expense')),
-      tile('sav', 'Tabungan', saved + reserved, reserved ? `termasuk Dana Darurat ${rp(reserved)}` : saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
+      fund ? tile('sav', 'Tabungan', reserved, fund.account_id ? `saldo ${(db.accounts.find(a => a.id === fund.account_id) || {}).name || 'akun Dana Darurat'}` : 'saldo Dana Darurat', () => ctx.show('budget'))
+        : tile('sav', 'Tabungan', saved, saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
     const amount = el('div', 'hero', rp(total));
     $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats);
     ctx.count(amount, 'assets');
