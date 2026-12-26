@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.13 (26 Des 2026)
+
+- Tata letak responsif untuk HP landscape, tablet portrait, dan Reports.
+
 ## 1.9.12 (26 Des 2026)
 
 - Beranda: tata letak responsif untuk HP dan tablet.
