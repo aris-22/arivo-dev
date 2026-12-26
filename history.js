@@ -5,7 +5,7 @@ window.TxPage = function (ctx) {
   const RANGES = [['period', 'Periode'], ['7', '7 hari'], ['30', '30 hari'], ['90', '3 bulan'], ['year', 'Tahun ini'], ['all', 'Semua'], ['custom', 'Pilih tanggal']];
   const TYPES = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Penyesuaian', claim: 'Talangan kantor' };
   const EMPTY = () => ({ q: '', type: '', account: '', category: '', min: '', max: '', sort: 'new', range: 'period', shift: 0, from: '', to: '' });
-  const FIELDS = { q: 'search', type: 'searchType', account: 'fAccount', category: 'fCategory', min: 'fMin', max: 'fMax', sort: 'fSort', from: 'fFrom', to: 'fTo' };
+  const FIELDS = { q: 'search', type: 'searchType', account: 'fAccount', min: 'fMin', max: 'fMax', sort: 'fSort', from: 'fFrom', to: 'fTo' };
   let f = EMPTY(), limit = 100, rows = [];
 
   function range() {
@@ -50,8 +50,6 @@ window.TxPage = function (ctx) {
     const db = ctx.db();
     const fill = (id, first, list) => { $(id).replaceChildren(new Option(first, ''), ...list.map(([v, n]) => new Option(n, v))); };
     fill('fAccount', 'Semua akun', db.accounts.map(a => [a.id, a.name]));
-    const used = new Set(db.transactions.map(t => t.category_id));
-    fill('fCategory', 'Semua kategori', db.categories.filter(c => used.has(c.id)).sort((a, b) => a.name.localeCompare(b.name)).map(c => [c.id, `${c.name} (${c.kind === 'income' ? 'masuk' : 'keluar'})`]));
   }
 
   function chips() {
@@ -74,9 +72,13 @@ window.TxPage = function (ctx) {
     $('customRange').classList.toggle('hide', f.range !== 'custom');
     const r = range();
     $('txNav').classList.toggle('hide', f.range !== 'period');
-    $('range').textContent = f.range === 'all' ? 'Semua waktu' : f.range === 'custom' ? '' : `${fmt(r.start)} – ${fmt(r.end)}`;
+    const rangeText = f.range === 'all' ? 'Semua waktu' : f.range === 'custom' ? '' : `${fmt(r.start)} – ${fmt(r.end)}`;
+    $('periodSlot').textContent = f.range === 'period' ? rangeText : '';
+    $('range').textContent = f.range === 'period' ? '' : rangeText;
     $('txNext').disabled = f.shift >= 0;
     chips();
+    if (document.activeElement !== catInput) catInput.value = nameOf(ctx.db().categories, f.category);
+    catSuggest();
     rows = filter();
     const ids = new Set(rows.map(t => t.id)), summed = Ledger.summaryTxs(ctx.db()).filter(t => ids.has(t.id));
     const total = type => summed.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0), income = total('income'), expense = total('expense');
@@ -135,6 +137,30 @@ window.TxPage = function (ctx) {
     };
     return b;
   }));
+  const catInput = $('fCatQ');
+  function usedCats() {
+    const db = ctx.db(), used = new Set(db.transactions.map(t => t.category_id));
+    return db.categories.filter(c => used.has(c.id)).sort((a, b) => a.name.localeCompare(b.name));
+  }
+  function catSuggest() {
+    const box = $('catSuggest');
+    if (document.activeElement !== catInput) { box.replaceChildren(); return; }
+    const q = catInput.value.trim().toLowerCase();
+    const list = usedCats().filter(c => c.name.toLowerCase().includes(q)).slice(0, 12);
+    box.replaceChildren(...(list.length ? list.map(c => {
+      const b = el('button', '', c.name + (c.kind === 'income' ? ' · masuk' : ' · keluar'));
+      b.type = 'button'; b.onmousedown = e => e.preventDefault(); b.onclick = () => pickCat(c.id); return b;
+    }) : [el('span', 'mute', 'Tidak ada kategori cocok')]));
+  }
+  function pickCat(id) { f.category = id; catInput.value = nameOf(ctx.db().categories, id); catInput.blur(); limit = 100; render(); }
+  catInput.oninput = () => { f.category = ''; limit = 100; render(); };
+  catInput.onblur = () => {
+    const typed = catInput.value.trim().toLowerCase();
+    const hit = usedCats().find(c => c.name.toLowerCase() === typed);
+    if (hit) f.category = hit.id; else if (!typed) f.category = ''; else if (!f.category) catInput.value = '';
+    catInput.value = nameOf(ctx.db().categories, f.category);
+    render();
+  };
   for (const [key, id] of Object.entries(FIELDS)) $(id).oninput = $(id).onchange = () => { f[key] = $(id).value; limit = 100; render(); };
   $('txPrev').onclick = () => { f.shift--; limit = 100; render(); };
   $('txNext').onclick = () => { if (f.shift < 0) { f.shift++; limit = 100; render(); } };
