@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.7.2 (26 Des 2026)
+
+- Aman dibelanjakan per hari tidak lagi menghitung saldo Dana Darurat dan talangan kantor yang belum diganti. Saldo Dana Darurat masuk ke kartu Tabungan.
+
 ## 1.7.1 (26 Des 2026)
 
 - History: baris transaksi tanpa latar kartu, dipisah garis tipis. Total harian tetap.

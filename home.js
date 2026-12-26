@@ -61,6 +61,10 @@ window.Home = function (ctx) {
 
     // Kartu utama: total saldo lalu tiga angka periode ini
     const total = Object.values(Ledger.balances(db.accounts, db.transactions)).reduce((a, b) => a + b, 0);
+    // Dana Darurat (saldo target yang diikuti) masuk Tabungan; talangan kantor yang belum diganti tidak ikut dibelanjakan
+    const fund = (db.goals || []).find(g => /dana darurat/i.test(String(g.name)));
+    const reserved = fund ? Ledger.goalSaved(fund, db.accounts, db.transactions) : 0;
+    const waiting = Ledger.pendingClaims(db.transactions).reduce((a, t) => a + t.amount, 0);
     const tile = (cls, name, value, note, go) => {
       const b = el('button', 'stat ' + cls); b.type = 'button'; b.onclick = go;
       b.append(el('span', 'mute', name), el('span', 'num', rp(value)), el('span', 'mute', note)); return b;
@@ -70,7 +74,7 @@ window.Home = function (ctx) {
     const stats = el('div', 'stats');
     stats.append(tile('inc', 'Pemasukan', sum.income, vs(sum.income, before.income), list('income')),
       tile('exp', 'Pengeluaran', sum.expense, vs(sum.expense, before.expense), list('expense')),
-      tile('sav', 'Tabungan', saved, saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
+      tile('sav', 'Tabungan', saved + reserved, reserved ? `termasuk Dana Darurat ${rp(reserved)}` : saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
     const amount = el('div', 'hero', rp(total));
     $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats);
     ctx.count(amount, 'assets');
@@ -80,11 +84,13 @@ window.Home = function (ctx) {
     const hero = $('homeHero');
     if (!limit) hero.replaceChildren(el('div', 'mute', 'Jatah harian'), el('div', 'mute', 'Buat anggaran atau catat pemasukan untuk melihat jatah harian.'));
     else {
-      const perDay = Math.max(0, Math.floor(rest / left / 1000) * 1000), meter = el('div', 'meter'), fill = el('i', rest < 0 ? 'over' : '');
+      const free = rest - reserved - waiting;
+      const perDay = Math.max(0, Math.floor(free / left / 1000) * 1000), meter = el('div', 'meter'), fill = el('i', rest < 0 ? 'over' : '');
       fill.style.width = Math.min(sum.expense / limit, 1) * 100 + '%'; meter.append(fill);
       hero.replaceChildren(el('div', 'mute', rest < 0 ? `⚠️ Lewat ${budget ? 'anggaran' : 'pemasukan'}` : 'Aman dibelanjakan per hari'),
         el('div', 'big', rp(rest < 0 ? -rest : perDay)),
-        el('div', 'mute', rest < 0 ? `${left} hari lagi sampai periode berakhir` : `Sisa ${rp(rest)} untuk ${left} hari, sampai ${dm(end)}`),
+        el('div', 'mute', rest < 0 ? `${left} hari lagi sampai periode berakhir` : `Sisa ${rp(free)} untuk ${left} hari, sampai ${dm(end)}`),
+        waiting ? el('div', 'mute', `Tidak ikut dihitung: talangan menunggu ${rp(waiting)}`) : '',
         meter, el('div', 'mute', `Terpakai ${rp(sum.expense)} dari ${budget ? 'anggaran' : 'pemasukan'} ${rp(limit)} (${Math.round(sum.expense / limit * 100)}%)`));
     }
 
