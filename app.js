@@ -245,7 +245,7 @@
     $('formTitle').textContent = 'Edit Transaction'; $('del').classList.remove('hide'); $('cancel').classList.remove('hide');
   }
 
-  function txRow(t) {
+  function txRow(t, opt) { // opt.date === false: tanggal sudah ada di judul hari
     const name = (list, id) => (list.find(x => x.id === id) || {}).name || '';
     const goalName = id => name(db.goals, id) || 'Tabungan';
     const acc = name(db.accounts, t.account_id);
@@ -253,7 +253,7 @@
       : t.type === 'adjust' ? 'Penyesuaian saldo' : t.type === 'save' ? `${t.amount < 0 ? 'Tarik dari' : 'Setor ke'} ${goalName(t.goal_id)}` : (t.vendor || name(db.categories, t.category_id));
     const fundAcc = Ledger.fundAccountId(db.goals);
     const fromFund = t.type === 'expense' && !!fundAcc && t.account_id === fundAcc;
-    const sub = [t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
+    const sub = [opt && opt.date === false ? '' : t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
     const row = el('div', 'row'), left = el('div');
     left.append(el('div', '', title), el('div', 'mute', sub));
     const minus = t.type === 'expense' || t.amount < 0;
@@ -296,7 +296,7 @@
     $('billName').value = b.name; $('billAmount').value = b.amount.toLocaleString('id-ID'); $('billDue').value = b.due; $('billMonthly').checked = b.monthly;
     $('billCat').value = b.category_id; $('billAcc').value = b.account_id;
     $('billCal').href = plan.billCal(b); $('billCal').classList.remove('hide');
-    $('billTitle').textContent = 'Edit Bill'; $('billDel').classList.remove('hide'); $('billCancel').classList.remove('hide'); $('billTitle').scrollIntoView();
+    $('billTitle').textContent = 'Edit Bill'; $('billDel').classList.remove('hide'); $('billCancel').classList.remove('hide'); $('billSheet').classList.remove('hide');
   }
   async function pay(bill, due, btn) { // dua kali ketuk agar tidak tercatat tanpa sengaja
     if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Yakin?'; return; }
@@ -305,7 +305,7 @@
       await store.save({ date: today(), type: 'expense', account_id: bill.account_id, to_account_id: null, amount: bill.amount,
         category_id: bill.category_id, vendor: bill.name, note: 'Tagihan', bill_id: bill.id, bill_month: due.month });
       render(); renderBills();
-    } catch (e) { btn.disabled = false; $('billMsg').textContent = 'Gagal mencatat: ' + e.message; }
+    } catch (e) { btn.disabled = false; $('payMsg').textContent = 'Gagal mencatat: ' + e.message; }
   }
   async function addBill(f) {
     await store.saveBill({ name: f.name.slice(0, 40), amount: f.amount, due: f.due, monthly: true, category_id: f.category_id, account_id: f.account_id });
@@ -337,7 +337,7 @@
     $('billList').replaceChildren(...(unpaid.length ? unpaid.map(({ b, d }) => {
       const n = Ledger.daysBetween(now, d.date), btn = el('button', 'pay', 'Bayar'); btn.type = 'button'; btn.onclick = () => pay(b, d, btn);
       return row(b, `${dmy(d.date)} · ${n < 0 ? `terlambat ${-n} hari` : n ? `${n} hari lagi` : 'hari ini'}`, n < 0 ? 'out' : 'mute', btn);
-    }) : [el('p', 'mute', db.bills.length ? 'Semua tagihan sampai gajian sudah dibayar.' : 'Belum ada tagihan. Tambahkan di bawah.')]));
+    }) : [el('p', 'mute', db.bills.length ? 'Semua tagihan sampai gajian sudah dibayar.' : 'Belum ada tagihan. Ketuk + Tambah tagihan.')]));
     $('billPaid').replaceChildren(...paid.map(({ b, t }) => row(b, `Dibayar ${dmy(t.date)}`, 'in', el('div', 'in', '✓'))));
     // Periode berikutnya: bisa dibayar lebih awal, tetap tercatat untuk bulan tagihannya
     const later = [];
@@ -501,13 +501,15 @@
     const tile = (icon, label, value, note, warn) => { const c = el('div', 'card kpi' + (warn ? ' warn' : '')); c.append(el('div', 'mute', `${icon} ${label}`), el('div', 'big', value), el('div', 'mute', note)); return c; };
     const tiles = [tile('📆', 'Rutin per hari', rp(Math.round(avg)), 'tanpa sewa & dana darurat')];
     // Jatah harian memakai rumus yang sama dengan Beranda, hari ini ikut dihitung
-    const { budget: cap, rest: capLeft, perDay: safe, left: daysLeft } = Ledger.safeDaily(useSample ? { ...data, budgets: [] } : data, s.expense, now, end);
+    const safeInfo = Ledger.safeDaily(useSample ? { ...data, budgets: [], bills: [] } : data, s.expense, now, end), { budget: cap, rest: capLeft, perDay: safe, left: daysLeft } = safeInfo;
     if (!custom && left > 0 && elapsed) {
       tiles.push(tile('🔮', 'Perkiraan akhir', rp(Math.round((s.expense + avg * left) / 1000) * 1000), `${left} hari lagi`),
-        tile(safe > 0 ? '🟢' : '⚠️', 'Aman per hari', rp(safe), safe > 0 ? `${cap ? 'dari sisa anggaran' : 'di luar Dana Darurat'}, sampai ${dmy(end)}` : cap && capLeft <= 0 ? 'pengeluaran melebihi anggaran' : 'saldo di luar Dana Darurat habis', safe <= 0));
+        tile(safe > 0 ? '🟢' : '⚠️', 'Aman per hari', rp(safe), safe > 0 ? `setelah tabungan & tagihan, sampai ${dmy(end)}` : cap && capLeft <= 0 ? 'pengeluaran melebihi anggaran' : 'habis untuk tabungan & tagihan', safe <= 0));
     }
     tiles.push(tile('🌱', 'Hari tanpa belanja', `${spentDays.filter(d => !txs.some(t => t.type === 'expense' && t.date === d)).length} hari`, `dari ${elapsed} hari berjalan`));
     $('kpis').replaceChildren(...tiles);
+    const showSafe = !custom && left > 0 && elapsed; $('safeBox').classList.toggle('hide', !showSafe);
+    if (showSafe) $('safeRows').replaceChildren(...Ledger.safeLines(safeInfo, data.goals).map(([name, v]) => { const l = el('div', 'line'); l.append(el('span', '', name), el('span', 'num', rp(v))); return l; }));
 
     const sums = Array(7).fill(0), counts = Array(7).fill(0);
     spentDays.forEach(d => {
@@ -740,10 +742,18 @@
     try { localStorage.setItem('bukukas-payday', payday); } catch (x) {}
     $('rMonth').value = thisPeriod(); renderBills(); render();
   };
-  $('billCancel').onclick = resetBill;
+  // Form Bills dan Budget tampil sebagai pop-up
+  const popup = (id, on) => $(id).classList.toggle('hide', !on);
+  $('billAdd').onclick = () => { resetBill(); popup('billSheet', true); };
+  $('budgetAdd').onclick = () => { $('budgetMsg').textContent = ''; popup('budgetSheet', true); };
+  $('ruleAdd').onclick = () => { $('ruleMsg').textContent = ''; popup('ruleSheet', true); };
+  $('goalAdd').onclick = () => { plan.resetGoal(); popup('goalSheet', true); };
+  document.querySelectorAll('.formSheet').forEach(s => s.addEventListener('click', ev => { if (ev.target === s || ev.target.closest('[data-close]')) s.classList.add('hide'); }));
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape') document.querySelectorAll('.formSheet').forEach(s => s.classList.add('hide')); });
+  $('billCancel').onclick = () => { resetBill(); popup('billSheet', false); };
   $('billDel').onclick = async () => {
     if ($('billDel').textContent === 'Hapus tagihan') return void ($('billDel').textContent = 'Ketuk lagi untuk menghapus');
-    try { await store.removeBill(editBill.id); resetBill(); renderBills(); } catch (e) { $('billMsg').textContent = 'Gagal menghapus: ' + e.message; }
+    try { await store.removeBill(editBill.id); resetBill(); popup('billSheet', false); renderBills(); ux.toast('Tagihan dihapus'); } catch (e) { $('billMsg').textContent = 'Gagal menghapus: ' + e.message; }
   };
   $('billForm').onsubmit = async ev => {
     ev.preventDefault();
@@ -753,7 +763,7 @@
     const b = { name, amount, due: $('billDue').value, monthly: $('billMonthly').checked, category_id: $('billCat').value, account_id: $('billAcc').value };
     if (editBill) b.id = editBill.id;
     const btn = ev.submitter; btn.disabled = true;
-    try { await store.saveBill(b); resetBill(); renderBills(); }
+    try { await store.saveBill(b); resetBill(); popup('billSheet', false); renderBills(); ux.toast('Tagihan tersimpan'); }
     catch (e) { $('billMsg').textContent = 'Gagal menyimpan: ' + e.message; }
     finally { btn.disabled = false; }
   };
@@ -831,7 +841,7 @@
     home = Home({ $, el, rp, today, cut, db: () => db, show, openHistory, row: txRow, count: (n, k) => ux.count(n, k) });
     Manage({ $, db: () => db, store: () => store, changed: () => {
       opt($('account'), db.accounts); opt($('to'), db.accounts); $('to').selectedIndex = Math.min(1, db.accounts.length - 1);
-      reset(); resetBill(); plan.fillScopes(); plan.renderGoals(); render();
+      reset(); if ($('billSheet').classList.contains('hide')) resetBill(); plan.fillScopes(); plan.renderGoals(); render();
     } });
     // Kartu e-Money sebagai akun sendiri: top up = transfer, pemakaian = pengeluaran
     const card = () => db.accounts.find(a => Livin.isEmoney(a.name));
@@ -942,7 +952,7 @@
       const b = el('button', '', label); b.type = 'button'; b.dataset.t = t; b.onclick = () => setType(t); return b;
     }));
     opt($('account'), db.accounts); opt($('to'), db.accounts); $('to').selectedIndex = 1; plan.renderGoals();
-    reset(); resetBill(); render();
+    reset(); if ($('billSheet').classList.contains('hide')) resetBill(); render();
   }
 
   // Vendor yang pernah dipakai mengisi kategori otomatis

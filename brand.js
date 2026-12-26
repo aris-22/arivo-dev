@@ -21,6 +21,7 @@ window.Brand = (() => {
     const hit = KNOWN.find(([, re]) => re.test(key));
     if (!hit && !force) return null;
     node.textContent = hit ? hit[0] : key.slice(0, 2).toUpperCase();
+    if (node.textContent.length > 2) node.classList.add('long');
     node.style.setProperty('--h', hue(hit ? hit[0] : key));
     return node;
   }

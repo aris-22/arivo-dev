@@ -74,7 +74,7 @@ window.Plan = function (ctx) {
     const [scope, ...rest] = $('budgetScope').value.split(':'), name = rest.join(':'), amount = amountOf('budgetAmount');
     if (!amount) return void ($('budgetMsg').textContent = 'Nominal tidak valid. Contoh: 500000 atau 500.000');
     const old = db().budgets.find(b => b.scope === scope && b.name === name);
-    try { await ctx.store().saveRow('budgets', { ...(old ? { id: old.id } : {}), scope, name, amount }); $('budgetForm').reset(); $('budgetMsg').textContent = ''; renderBudgets(); hint(); }
+    try { await ctx.store().saveRow('budgets', { ...(old ? { id: old.id } : {}), scope, name, amount }); $('budgetForm').reset(); $('budgetMsg').textContent = ''; $('budgetSheet').classList.add('hide'); renderBudgets(); hint(); }
     catch (e) { $('budgetMsg').textContent = 'Gagal menyimpan: ' + e.message; }
   };
 
@@ -121,20 +121,20 @@ window.Plan = function (ctx) {
       const foot = el('div', 'actions');
       foot.append(button('mini', 'Ubah', () => {
         resetGoal(); editGoal = g; $('goalName').value = g.name; $('goalTarget').value = g.target ? g.target.toLocaleString('id-ID') : ''; $('goalDeadline').value = g.deadline || ''; fillGoalAccounts(g.account_id);
-        $('goalTitle').textContent = 'Edit Goal'; $('goalCancel').classList.remove('hide'); $('goalTitle').scrollIntoView();
+        $('goalTitle').textContent = 'Edit Goal'; $('goalCancel').classList.remove('hide'); $('goalSheet').classList.remove('hide');
       }), twoTap('Hapus', async () => { await ctx.store().removeRow('goals', g.id); renderGoals(); ctx.refresh(); }));
       card.append(foot); return card;
     }) : [el('p', 'mute', 'Belum ada target tabungan.')]));
     const sel = $('goal').value; $('goal').replaceChildren(...db().goals.filter(g => !linked(g)).map(g => new Option(g.name, g.id))); if (sel) $('goal').value = sel;
   }
-  $('goalCancel').onclick = resetGoal;
+  $('goalCancel').onclick = () => { resetGoal(); $('goalSheet').classList.add('hide'); };
   $('goalForm').onsubmit = async ev => {
     ev.preventDefault();
     const name = $('goalName').value.trim(), target = amountOf('goalTarget');
     if (!name) return void ($('goalMsg').textContent = 'Isi nama target.');
     if (target === null) return void ($('goalMsg').textContent = 'Nominal tidak valid.');
     if (!$('goalAccount').value) return void ($('goalMsg').textContent = 'Pilih akun yang diikuti. Buat akunnya dulu di Kelola jika belum ada.');
-    try { await ctx.store().saveRow('goals', { ...(editGoal ? { id: editGoal.id } : {}), name, target, opening: 0, account_id: $('goalAccount').value, deadline: $('goalDeadline').value || null }); resetGoal(); renderGoals(); }
+    try { await ctx.store().saveRow('goals', { ...(editGoal ? { id: editGoal.id } : {}), name, target, opening: 0, account_id: $('goalAccount').value, deadline: $('goalDeadline').value || null }); resetGoal(); $('goalSheet').classList.add('hide'); renderGoals(); }
     catch (e) { $('goalMsg').textContent = 'Gagal menyimpan: ' + e.message; }
   };
 

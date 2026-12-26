@@ -8,6 +8,7 @@ window.Home = function (ctx) {
     row.append(el('h2', '', title), b); return row;
   };
   const bar = (ratio, color) => { const t = el('div', 'track'), i = el('i'); i.style.width = Math.min(Math.max(ratio, 0), 1) * 100 + '%'; i.style.background = color; t.append(i); return t; };
+  let openSafe = false; // rincian jatah harian terbuka
   let span = 'month', shift = 0; // rentang ringkasan dan berapa langkah ke belakang
 
   function rangeOf(now) {
@@ -63,7 +64,7 @@ window.Home = function (ctx) {
 
     // Kartu utama: total saldo lalu tiga angka periode ini
     // Dana Darurat (saldo target yang diikuti) masuk Tabungan
-    const { fund, reserved, total, budget, cash, rest, perDay } = Ledger.safeDaily(db, sum.expense, now, end);
+    const safe = Ledger.safeDaily(db, sum.expense, now, end), { fund, held, reserved, total, budget, rest, perDay } = safe;
     const tile = (cls, name, value, note, go) => {
       const b = el('button', 'stat ' + cls); b.type = 'button'; b.onclick = go;
       b.append(el('span', 'mute', name), el('span', 'num', rp(value)), el('span', 'mute', note)); return b;
@@ -73,31 +74,27 @@ window.Home = function (ctx) {
     const stats = el('div', 'stats');
     stats.append(tile('inc', 'Pemasukan', sum.income, vs(sum.income, before.income), list('income')),
       tile('exp', 'Pengeluaran', sum.expense, vs(sum.expense, before.expense), list('expense')),
-      fund ? tile('sav', 'Tabungan', reserved, fund.account_id ? `saldo ${(db.accounts.find(a => a.id === fund.account_id) || {}).name || 'akun Dana Darurat'}` : 'saldo Dana Darurat', () => ctx.show('budget'))
+      held.length || fund ? tile('sav', 'Tabungan', reserved, held.length > 1 ? `saldo ${held.length} akun target` : held.length ? `saldo ${(db.accounts.find(a => a.id === held[0]) || {}).name}` : 'saldo Dana Darurat', () => ctx.show('budget'))
         : tile('sav', 'Tabungan', saved, saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
     const amount = el('div', 'hero', rp(total));
     $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats, $('accStrip'));
     ctx.count(amount, 'assets');
 
     // Aman dibelanjakan (rumusnya di Ledger.safeDaily, sama dengan Reports)
-    const hero = $('homeHero');
-    const note = [];
-    if (reserved) note.push(`Dana Darurat ${rp(reserved)} tidak dihitung`);
-    if (!budget) {
-      hero.replaceChildren(el('div', 'mute', 'Aman dibelanjakan per hari'),
-        el('div', 'big', rp(perDay)),
-        el('div', 'mute', `Saldo di luar Dana Darurat ${rp(cash)} untuk ${left} hari, sampai ${dm(end)}`),
-        ...(note.length ? [el('div', 'mute', note.join(' · '))] : []));
-    } else {
-      
-      const meter = el('div', 'meter'), fill = el('i', rest < 0 ? 'over' : '');
+    const over = budget && rest < 0, top = el('button', 'heroBtn'), label = el('div'), info = el('div', 'heroInfo' + (openSafe ? '' : ' hide'));
+    top.type = 'button'; top.setAttribute('aria-expanded', openSafe); top.setAttribute('aria-controls', 'safeInfo'); info.id = 'safeInfo';
+    label.append(el('div', 'mute', over ? '⚠️ Lewat anggaran' : 'Aman dibelanjakan per hari'), el('div', 'big', rp(over ? -rest : perDay)));
+    top.append(label, el('span', 'mute heroMore', `${left} hari lagi`));
+    info.append(...Ledger.safeLines(safe, db.goals).map(([name, v]) => { const l = el('div', 'line'); l.append(el('span', '', name), el('span', 'num', rp(v))); return l; }));
+    top.onclick = () => { openSafe = !openSafe; info.classList.toggle('hide', !openSafe); top.setAttribute('aria-expanded', openSafe); fit(); };
+    const parts = [top];
+    if (budget) {
+      const meter = el('div', 'meter'), fill = el('i', over ? 'over' : '');
       fill.style.width = Math.min(sum.expense / budget.amount, 1) * 100 + '%'; meter.append(fill);
-      hero.replaceChildren(el('div', 'mute', rest < 0 ? '⚠️ Lewat anggaran' : 'Aman dibelanjakan per hari'),
-        el('div', 'big', rp(rest < 0 ? -rest : perDay)),
-        el('div', 'mute', rest < 0 ? `${left} hari lagi sampai periode berakhir` : `Sisa anggaran ${rp(rest)}, saldo bebas ${rp(cash)}, untuk ${left} hari`),
-        ...(note.length ? [el('div', 'mute', note.join(' · '))] : []),
-        meter, el('div', 'mute', `Terpakai ${rp(sum.expense)} dari anggaran ${rp(budget.amount)} (${Math.round(sum.expense / budget.amount * 100)}%)`));
+      info.append(el('div', 'mute', `Terpakai ${rp(sum.expense)} dari anggaran ${rp(budget.amount)} (${Math.round(sum.expense / budget.amount * 100)}%)`));
+      parts.push(meter);
     }
+    $('homeHero').replaceChildren(...parts, info);
 
     renderRange(db, now, cat);
 
@@ -134,6 +131,14 @@ window.Home = function (ctx) {
     arrange();
   }
 
+  const short = v => (v >= 1e6 ? (v / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : Math.round(v / 1e3) + ' rb');
+  // Skala grafik: paling banyak tiga hari yang jauh di atas biasanya (> 3x nilai tengah) dipotong supaya hari lain tetap terbaca
+  function scaleOf(values) {
+    const seen = values.filter(v => v > 0).sort((a, b) => b - a), top = seen[0] || 1;
+    if (seen.length < 5) return { max: top, cut: [] };
+    const limit = Math.max(seen[Math.floor(seen.length / 2)] * 3, seen[3]), max = (seen.find(v => v <= limit) || top) * 1.25;
+    return top > max * 1.2 ? { max, cut: values.map((v, i) => v > max ? i : -1).filter(i => i >= 0) } : { max: top, cut: [] };
+  }
   function renderRange(db, now, cat) {
     const r = rangeOf(now), inside = Ledger.summaryTxs(db).filter(t => t.date >= r.start && t.date <= r.end);
     const spent = inside.filter(t => t.type === 'expense'), total = list => list.reduce((a, t) => a + t.amount, 0);
@@ -141,8 +146,9 @@ window.Home = function (ctx) {
     [...$('span').children].forEach(b => b.classList.toggle('on', b.dataset.v === span));
     $('spanTitle').textContent = r.title; $('spanNext').disabled = shift >= 0;
 
-    const nums = el('div', 'trio');
-    [['Pemasukan', income, 'in'], ['Pengeluaran', out, 'out'], ['Selisih', income - out, income < out ? 'out' : '']].forEach(([name, v, cls]) => {
+    // Periode berjalan: pemasukan dan pengeluaran sudah ada di kartu atas, jadi cukup selisihnya
+    const same = span === 'month' && shift === 0, nums = el('div', same ? 'solo1' : 'trio');
+    [['Pemasukan', income, 'in'], ['Pengeluaran', out, 'out'], ['Selisih', income - out, income < out ? 'out' : '']].slice(same ? 2 : 0).forEach(([name, v, cls]) => {
       const c = el('div'); c.append(el('div', 'mute', name), el('div', 'num ' + cls, rp(v))); nums.append(c);
     });
     const parts = [nums];
@@ -150,15 +156,26 @@ window.Home = function (ctx) {
       const days = Array.from({ length: Ledger.daysBetween(r.start, r.end) + 1 }, (_, i) => {
         const d = Ledger.addDays(r.start, i); return { d, v: total(spent.filter(t => t.date === d)) };
       });
-      const n = days.length, W = 300, H = 100, max = Math.max(1, ...days.map(x => x.v)), read = el('div', 'mute', matchMedia('(hover:none)').matches ? 'Geser di grafik untuk melihat harinya.' : 'Arahkan ke grafik untuk melihat harinya.');
+      const n = days.length, W = 300, H = 100, { max, cut } = scaleOf(days.map(x => x.v)), read = el('div', 'mute', matchMedia('(hover:none)').matches ? 'Geser di grafik untuk melihat harinya.' : 'Arahkan ke grafik untuk melihat harinya.');
       const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'bars');
       const slot = W / n, bw = Math.max(1, slot * 0.7);
       const bars = days.map((x, i) => {
-        const h = x.v ? Math.max(x.v / max * (H - 6), 2) : 0, r = document.createElementNS(NS, 'rect');
-        r.setAttribute('x', i * slot + (slot - bw) / 2); r.setAttribute('y', H - h); r.setAttribute('width', bw); r.setAttribute('height', h); r.setAttribute('rx', 1);
-        svg.append(r); return r;
+        const g = document.createElementNS(NS, 'g'), h = x.v ? Math.max(Math.min(x.v / max, 1) * (H - 6), 2) : 0;
+        const piece = (y, size) => { const r = document.createElementNS(NS, 'rect'); r.setAttribute('x', i * slot + (slot - bw) / 2); r.setAttribute('y', y); r.setAttribute('width', bw); r.setAttribute('height', size); r.setAttribute('rx', 1); g.append(r); };
+        if (cut.includes(i)) { piece(H - h, 9); piece(H - h + 13, h - 13); } else piece(H - h, h); // celah menandai batang yang dipotong
+        svg.append(g); return g;
       });
+      // Nominal di atas batang yang dipotong; yang berdekatan naik ke baris berikutnya
+      const tags = el('div', 'barTags'), rows = [];
+      cut.forEach(i => {
+        const at = (i + .5) / n * 100; let row = 0; while (rows.some(r => r.row === row && Math.abs(r.at - at) < 16)) row++;
+        rows.push({ row, at });
+        const tag = el('span', '', window.PRIVATE ? '•••' : short(days[i].v)); tag.style.bottom = row * 13 + 'px';
+        if (at < 8) tag.style.left = i / n * 100 + '%'; else if (at > 92) tag.style.right = 0; else { tag.style.left = at + '%'; tag.style.transform = 'translateX(-50%)'; }
+        tags.append(tag);
+      });
+      if (rows.length) tags.style.height = (Math.max(...rows.map(r => r.row)) + 1) * 13 + 'px';
       const select = i => {
         bars.forEach((b, k) => b.classList.toggle('on', k === i));
         read.textContent = `${dm(days[i].d)}: ${rp(days[i].v)}`;
@@ -171,6 +188,7 @@ window.Home = function (ctx) {
       svg.style.touchAction = 'pan-y'; svg.onpointermove = move; svg.onpointerdown = move;
       const chart = el('div', 'lineWrap'), axis = el('div', 'lineAx');
       axis.append(el('span', '', dm(days[0].d)), el('span', '', dm(days[n - 1].d)));
+      if (rows.length) chart.append(tags);
       chart.append(svg, axis);
       parts.push(chart, read);
     }

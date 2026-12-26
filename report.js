@@ -59,7 +59,7 @@ window.Report = function (ctx) {
       ['Ditabung', rp(saved), '-', 'Setoran dikurangi penarikan target tabungan; bukan pengeluaran.']
     ], [30, 34, 30, 88], [1]);
 
-    const about = { 'Rutin per hari': 'Rata-rata belanja harian tanpa sewa dan dana darurat.', 'Perkiraan akhir': 'Proyeksi total pengeluaran di akhir periode bila pola berlanjut.', 'Aman per hari': 'Saldo di luar Dana Darurat dibagi sisa hari, dibatasi sisa anggaran bila ada.', 'Hari tanpa belanja': 'Jumlah hari tanpa satu pun pengeluaran.' };
+    const about = { 'Rutin per hari': 'Rata-rata belanja harian tanpa sewa dan dana darurat.', 'Perkiraan akhir': 'Proyeksi total pengeluaran di akhir periode bila pola berlanjut.', 'Aman per hari': 'Saldo di luar akun target tabungan, dikurangi tagihan yang belum dibayar, dibagi sisa hari. Dibatasi sisa anggaran bila ada.', 'Hari tanpa belanja': 'Jumlah hari tanpa satu pun pengeluaran.' };
     const kpis = [...document.querySelectorAll('#kpis .card')].map(c => [...c.children].map(x => x.textContent));
     if (kpis.length) {
       section('Indikator harian', 'Angka bantu untuk mengatur belanja sampai gajian berikutnya.');

@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.0 (27 Des 2026)
+
+- Beranda: jatah harian jadi angka besar dengan rincian saat diketuk, dan kini dikurangi tagihan yang belum dibayar serta semua akun target. Grafik memotong hari yang sangat tinggi dan menulis nominalnya. Form Bills dan Budget jadi pop-up. Tab lebih tinggi, tampilan tablet lebih lebar, tanggal ganda di History dihapus. Logo inisial di History dan Reports tampil lagi. Laporan email memakai aturan tabungan yang sama dengan aplikasi.
+
 ## 1.9.23 (27 Des 2026)
 
 - Reports: pilih bulan lewat satu daftar di kanan atas; Cash Flow lebih lebar dan nama kategori penuh muncul saat diketuk. Pengaturan: ukuran huruf seragam dan teks tombol dirapikan. Pesan setelah impor menunjuk ke tombol yang benar.

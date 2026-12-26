@@ -125,7 +125,7 @@ window.TxPage = function (ctx) {
         const line = el('div', 'dayHead'); line.append(el('span', '', fmt(day, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })), el('span', 'num', net ? (net > 0 ? '+' : '') + rp(net) : ''));
         nodes.push(line);
       }
-      nodes.push(ctx.row(t));
+      nodes.push(ctx.row(t, { date: !byDay }));
     });
     if (rows.length > limit) { const more = el('button', '', `Tampilkan ${Math.min(100, rows.length - limit)} lagi`); more.type = 'button'; more.onclick = () => { limit += 100; render(); }; nodes.push(more); }
     $('list').replaceChildren(...(nodes.length ? nodes : [el('p', 'mute', 'Tidak ada transaksi yang cocok.')]));
