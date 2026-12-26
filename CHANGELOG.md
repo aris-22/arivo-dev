@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.9.4 (26 Des 2026)
+
+- Kolom kanan dirapatkan: saldo akun, tab, daftar transaksi, dan pengingat.
+- Grafik garis dibaca dengan arahkan kursor atau geser.
+
 ## 1.9.3 (26 Des 2026)
 
 - Saldo akun pindah ke kanan atas. Grafik diperpanjang sampai bawah.

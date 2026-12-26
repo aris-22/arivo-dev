@@ -154,7 +154,7 @@ window.Home = function (ctx) {
       const days = Array.from({ length: Ledger.daysBetween(r.start, r.end) + 1 }, (_, i) => {
         const d = Ledger.addDays(r.start, i); return { d, v: total(spent.filter(t => t.date === d)) };
       });
-      const n = days.length, W = 300, H = 100, max = Math.max(1, ...days.map(x => x.v)), read = el('div', 'mute', 'Ketuk garis untuk melihat harinya.');
+      const n = days.length, W = 300, H = 100, max = Math.max(1, ...days.map(x => x.v)), read = el('div', 'mute', 'Arahkan ke grafik untuk melihat harinya.');
       const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), cursor = document.createElementNS(NS, 'line'), line = document.createElementNS(NS, 'polyline');
       const xAt = i => (n > 1 ? i / (n - 1) * W : W / 2), yAt = v => H - 4 - (v / max) * (H - 8);
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'line');
@@ -165,13 +165,13 @@ window.Home = function (ctx) {
         cursor.setAttribute('x1', xAt(i)); cursor.setAttribute('x2', xAt(i)); cursor.style.display = '';
         read.textContent = `${dm(days[i].d)}: ${rp(days[i].v)}`;
       };
-      days.forEach((x, i) => {
-        const hit = document.createElementNS(NS, 'rect'), w = n > 1 ? W / n : W;
-        hit.setAttribute('x', Math.max(0, xAt(i) - w / 2)); hit.setAttribute('y', 0); hit.setAttribute('width', w); hit.setAttribute('height', H);
-        hit.setAttribute('class', 'hit');
-        hit.addEventListener('click', () => select(i));
-        svg.append(hit);
-      });
+      // Hover (atau geser di HP) membaca titik terdekat, seperti grafik di Reports
+      const move = ev => {
+        if (n < 2) return select(0);
+        const r = svg.getBoundingClientRect();
+        select(Math.max(0, Math.min(n - 1, Math.round((ev.clientX - r.left) / r.width * (n - 1)))));
+      };
+      svg.style.touchAction = 'pan-y'; svg.onpointermove = move; svg.onpointerdown = move;
       const chart = el('div', 'lineWrap'), axis = el('div', 'lineAx');
       axis.append(el('span', '', dm(days[0].d)), el('span', '', dm(days[n - 1].d)));
       chart.append(svg, axis);
