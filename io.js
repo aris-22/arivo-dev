@@ -190,7 +190,7 @@ window.DataIO = function (ctx) {
       const list = p.good.map(t => ({ id: crypto.randomUUID(), date: t.date, type: t.type, account_id: acc(t.account), to_account_id: t.type === 'transfer' ? acc(t.to) : null,
         amount: t.amount, category_id: t.type === 'income' || t.type === 'expense' ? cat(t) : null, vendor: t.vendor, note: t.note, tags: t.tags }));
       await store.saveMany(list);
-      $('ioStep').classList.add('hide'); $('ioMsg').textContent = `${list.length} transaksi masuk. Bila saldo belum cocok: tombol + → Expense → tab Sesuaikan.`;
+      $('ioStep').classList.add('hide'); $('ioMsg').textContent = `${list.length} transaksi masuk. Bila saldo belum cocok: tombol + → Sesuaikan.`;
       const newest = list.reduce((a, t) => t.date > a ? t.date : a, '');
       ctx.changed(newest);
       ctx.toast(`${list.length} transaksi diimpor`, () => store.removeMany(list.map(t => t.id)));

@@ -34,20 +34,30 @@ window.Insights = function (ctx) {
     [[left, hl], [right, hr]].forEach(([list, h]) => list.forEach(r => { r.y += (H - h) / 2; }));
     const xl = 100, xr = W - 122, xm = (xl + xr) / 2 - 4, top0 = (H - 230) / 2;
     const s = node('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'Arus kas: ' + left.concat(right).map(r => `${r.name} ${rp(r.v)}`).join(', ') });
+    const note = el('div', 'flowName mute', 'Ketuk kategori untuk nama lengkapnya.');
+    note.setAttribute('role', 'status');
+    // Satu grup per kategori: batang, label, dan area ketuk
+    const pick = (r, x, anchor) => {
+      const g = node('g', { role: 'button', tabindex: 0, 'aria-label': `${r.name} ${rp(r.v)}` }, s);
+      node('rect', { x: anchor === 'end' ? 0 : x - 14, y: r.boxY + (H - (anchor === 'end' ? hl : hr)) / 2, width: anchor === 'end' ? x + 14 : W - x + 14, height: r.box, style: 'fill:transparent' }, g);
+      g.onclick = () => { note.classList.remove('mute'); note.textContent = `${r.name} · ${rp(r.v)} · ${Math.round(r.v / total * 100)}%`; };
+      g.onkeydown = ev => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); g.onclick(); } };
+      return g;
+    };
     const ribbon = (x0, y0, x1, y1, h, color) => {
       const c = (x0 + x1) / 2;
       node('path', { d: `M${x0} ${y0}C${c} ${y0} ${c} ${y1} ${x1} ${y1}V${y1 + h}C${c} ${y1 + h} ${c} ${y0 + h} ${x0} ${y0 + h}Z`, style: `fill:${color};opacity:.35` }, s);
     };
-    const label = (r, x, anchor) => {
-      const y = r.y + r.h / 2, a = node('text', { x, y: y - 2, 'text-anchor': anchor, style: 'fill:var(--ink);font-size:12px' }, s);
+    const label = (r, x, anchor, g) => {
+      const y = r.y + r.h / 2, a = node('text', { x, y: y - 2, 'text-anchor': anchor, style: 'fill:var(--ink);font-size:12px' }, g);
       a.textContent = r.name.length > (anchor === 'end' ? 14 : 17) ? r.name.slice(0, anchor === 'end' ? 13 : 16) + '…' : r.name;
-      node('text', { x, y: y + 12, 'text-anchor': anchor, style: 'fill:var(--mute);font-size:11px' }, s).textContent = rp(r.v);
+      node('text', { x, y: y + 12, 'text-anchor': anchor, style: 'fill:var(--mute);font-size:11px' }, g).textContent = rp(r.v);
     };
     let a = top0, b = top0;
-    left.forEach(r => { const h = r.v * scale; ribbon(xl + 8, r.y, xm, a, h, r.color); a += h; node('rect', { x: xl, y: r.y, width: 8, height: r.h, rx: 2, style: `fill:${r.color}` }, s); label(r, xl - 6, 'end'); });
-    right.forEach(r => { const h = r.v * scale; ribbon(xm + 8, b, xr, r.y, h, r.color); b += h; node('rect', { x: xr, y: r.y, width: 8, height: r.h, rx: 2, style: `fill:${r.color}` }, s); label(r, xr + 14, 'start'); });
+    left.forEach(r => { const h = r.v * scale; ribbon(xl + 8, r.y, xm, a, h, r.color); a += h; const g = pick(r, xl, 'end'); node('rect', { x: xl, y: r.y, width: 8, height: r.h, rx: 2, style: `fill:${r.color}` }, g); label(r, xl - 6, 'end', g); });
+    right.forEach(r => { const h = r.v * scale; ribbon(xm + 8, b, xr, r.y, h, r.color); b += h; const g = pick(r, xr, 'start'); node('rect', { x: xr, y: r.y, width: 8, height: r.h, rx: 2, style: `fill:${r.color}` }, g); label(r, xr + 14, 'start', g); });
     node('rect', { x: xm, y: top0, width: 8, height: 230, rx: 2, style: 'fill:var(--ink);opacity:.5' }, s);
-    box.replaceChildren(s);
+    box.replaceChildren(s, note);
   }
 
   // ---------- tagihan rutin yang terlihat di riwayat

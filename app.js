@@ -419,6 +419,14 @@
   }
   addEventListener('resize', () => requestAnimationFrame(balanceReport));
 
+  // Daftar bulan untuk drilldown: dari transaksi pertama sampai periode berjalan
+  function monthOptions(txs, m) {
+    const now = thisPeriod(), first = txs.reduce((a, t) => t.period < a ? t.period : a, m < now ? m : now), list = [];
+    for (let x = m > now ? m : now; x >= first && list.length < 120; x = Ledger.shiftMonth(x, -1)) list.push(x);
+    $('rPick').replaceChildren(...list.map(x => { const o = el('option', '', monthName(x)); o.value = x; return o; }));
+    $('rPick').value = m;
+  }
+
   function renderReport() {
     const data = !useSample ? db : Charts.sample(db, today().slice(0, 7));
     const win = reportWindow(data), { m, prevM, custom } = win;
@@ -427,7 +435,7 @@
     const rangeFor = x => x === m ? { start: win.start, end: win.end } : x === prevM ? { start: win.prevStart, end: win.prevEnd } : Ledger.periodRange(x, cut());
     [...$('rChips').children].forEach(b => { b.classList.toggle('on', b.dataset.v === rRange); b.setAttribute('aria-pressed', b.dataset.v === rRange); });
     $('rCustom').classList.toggle('hide', rRange !== 'custom');
-    $('rMonth').parentElement.classList.toggle('hide', custom); $('cycle').classList.toggle('hide', custom);
+    $('rPick').classList.toggle('hide', custom); monthOptions(all, m); $('cycle').classList.toggle('hide', custom);
     $('rRange').textContent = custom ? `${fullDay(win.start)} – ${fullDay(win.end)} · ${Ledger.daysBetween(win.start, win.end) + 1} hari` : rangeText(m);
     $('cycle').children[0].textContent = `Gajian (tgl ${payday})`;
     [...$('cycle').children].forEach(x => x.classList.toggle('on', (x.dataset.v === 'pay') === byPayday));
@@ -663,7 +671,7 @@
       document.querySelector('#history .pair').after($('filterBox'));
       $('pdfMsg').before($('pdfBtn'));
       $('txNav').before($('rangeChips')); $('range').after($('customRange'));
-      $('rMonth').parentElement.before($('rChips'), $('rCustom')); $('rRange').before($('cycle'));
+      $('rMonth').parentElement.before($('rChips'), $('rCustom')); $('rHead').before($('cycle'));
       $('actions').prepend($('privacy')); $('actions').append($('settingsBtn'));
       document.body.classList.remove('navgone');
     }
@@ -696,6 +704,7 @@
   $('by').onclick = e => { if (e.target.dataset.v) { rBy = e.target.dataset.v; renderReport(); } };
   $('kind').onclick = e => { if (e.target.dataset.v) { rKind = e.target.dataset.v; renderReport(); } };
   $('rMonth').onchange = () => { if (!$('rMonth').value) $('rMonth').value = thisPeriod(); renderReport(); };
+  $('rPick').onchange = () => { $('rMonth').value = $('rPick').value; renderReport(); };
   $('prev').onclick = () => { $('rMonth').value = Ledger.shiftMonth($('rMonth').value, -1); renderReport(); };
   $('next').onclick = () => { $('rMonth').value = Ledger.shiftMonth($('rMonth').value, 1); renderReport(); };
   $('sampleBtn').onclick = () => { useSample = !useSample; if (useSample) $('rMonth').value = thisPeriod(); renderReport(); };

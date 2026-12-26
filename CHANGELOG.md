@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.23 (27 Des 2026)
+
+- Reports: pilih bulan lewat satu daftar di kanan atas; Cash Flow lebih lebar dan nama kategori penuh muncul saat diketuk. Pengaturan: ukuran huruf seragam dan teks tombol dirapikan. Pesan setelah impor menunjuk ke tombol yang benar.
+
 ## 1.9.22 (27 Des 2026)
 
 - Portrait: privasi, pengaturan, dan unduh (History dan Reports) pindah ke kanan atas yang tetap menempel, tombol catat jadi ikon +, dan menu bawah tersembunyi saat digulir ke bawah. Pengingat tagihan membuka halaman Bills saat diketuk. Filter dan rentang waktu di History dan Reports jadi ikon yang membuka pop-up.
