@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.8.5 (26 Des 2026)
+
+- Grafik periode di beranda diberi ruang lebih tinggi di layar landscape.
+
 ## 1.8.4 (26 Des 2026)
 
 - Filter Tabungan di History dihapus.
