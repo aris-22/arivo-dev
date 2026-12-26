@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.8.4 (26 Des 2026)
+
+- Filter Tabungan di History dihapus.
+
 ## 1.8.3 (26 Des 2026)
 
 - Talangan kantor tidak lagi dikurangkan dari Aman dibelanjakan, karena uangnya sudah keluar dari saldo saat dicatat.
