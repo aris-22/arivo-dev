@@ -71,6 +71,16 @@
   const goalSaved = (g, accounts, txs) => g.account_id && accounts.some(a => a.id === g.account_id)
     ? balances(accounts, txs)[g.account_id]
     : g.opening + txs.filter(t => t.type === 'save' && t.goal_id === g.id).reduce((x, t) => x + t.amount, 0);
+  // Aman dibelanjakan per hari (dipakai Beranda dan Reports): saldo di luar Dana Darurat dibagi sisa hari, hari ini ikut dihitung.
+  // Kalau anggaran total diisi, dibatasi juga oleh sisa anggaran.
+  function safeDaily(db, expense, now, end) {
+    const fund = (db.goals || []).find(g => /dana darurat/i.test(String(g.name)));
+    const reserved = fund ? goalSaved(fund, db.accounts, db.transactions) : 0;
+    const total = Object.values(balances(db.accounts, db.transactions)).reduce((a, b) => a + b, 0);
+    const budget = (db.budgets || []).find(b => b.scope === 'total') || null, cash = Math.max(0, total - reserved);
+    const left = daysBetween(now, end) + 1, rest = budget ? budget.amount - expense : null, free = budget ? Math.min(rest, cash) : cash;
+    return { fund, reserved, total, budget, cash, left, rest, perDay: Math.max(0, Math.floor(free / left / 1000) * 1000) };
+  }
   // Untuk ringkasan (bukan saldo): transfer ke akun target (+) atau keluar darinya (-) dibaca sebagai tabungan, bukan pemasukan/pengeluaran.
   // Talangan kantor memakai kolom tag (ikut tersinkron): 'talangan' pada biaya, 'cair' atau 'cair:<id pemasukan>' bila sudah diganti,
   // 'ganti' pada pemasukan penggantinya. Keduanya bukan pengeluaran/pemasukan.
@@ -136,6 +146,6 @@
 
   // Akun yang dipakai target Dana Darurat (null bila belum ditautkan)
   function fundAccountId(goals) { const g = (goals || []).find(x => /dana darurat/i.test(String(x.name))); return g && g.account_id || null; }
-  const api = { fundAccountId, summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { fundAccountId, summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

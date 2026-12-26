@@ -40,8 +40,9 @@ window.Report = function (ctx) {
     const accName = (d, id) => (d.accounts.find(a => a.id === id) || {}).name || '-';
     const mine = txs.filter(t => t.period === m), spent = mine.filter(t => t.type === 'expense'), earned = mine.filter(t => t.type === 'income');
     const income = sum(earned), out = sum(spent), net = income - out, saved = sum(mine.filter(t => t.type === 'save'));
-    const prevAll = txs.filter(t => t.period === prevM), prevOut = sum(prevAll.filter(t => t.type === 'expense')), prevIn = sum(prevAll.filter(t => t.type === 'income'));
     const length = Ledger.daysBetween(start, end) + 1, elapsed = today > end ? length : today < start ? 0 : Ledger.daysBetween(start, today) + 1;
+    const partial = elapsed > 0 && elapsed < length, prevUntil = partial ? Ledger.addDays(prevStart, elapsed - 1) : '9999';
+    const prevAll = txs.filter(t => t.period === prevM && t.date <= prevUntil), prevOut = sum(prevAll.filter(t => t.type === 'expense')), prevIn = sum(prevAll.filter(t => t.type === 'income'));
     const days = Array.from({ length: elapsed }, (_, i) => { const d = Ledger.addDays(start, i); return { d, v: sum(spent.filter(t => t.date === d)) }; });
     const change = (a, b) => !b ? 'tidak ada pembanding' : Math.round(Math.abs(a - b) / b * 100) === 0 ? 'sama' : `${a > b ? 'naik' : 'turun'} ${Math.round(Math.abs(a - b) / b * 100)}%`;
 
@@ -49,7 +50,7 @@ window.Report = function (ctx) {
     text(`Periode ${fmt(start)} - ${fmt(end)} (${length} hari, ${elapsed} hari berjalan). Dibuat ${fmt(today)}.`, 10, { color: [82, 98, 122] });
     if (sample || db.transactions.some(t => t.demo)) { y += 1; text('Catatan: laporan ini memakai data contoh/uji, bukan hanya catatan Anda.', 9, { color: [179, 54, 43] }); }
 
-    section('Ringkasan periode', 'Gambaran besar uang masuk dan keluar. Transfer antar akun dan penyesuaian saldo tidak dihitung. Pembanding adalah seluruh periode atau rentang sebelumnya dengan panjang yang sama.');
+    section('Ringkasan periode', 'Gambaran besar uang masuk dan keluar. Transfer antar akun dan penyesuaian saldo tidak dihitung. ' + (partial ? `Pembanding adalah ${elapsed} hari pertama periode sebelumnya.` : 'Pembanding adalah seluruh periode atau rentang sebelumnya dengan panjang yang sama.'));
     table(['Item', 'Nilai', 'Dibanding lalu', 'Artinya'], [
       ['Pemasukan', rp(income), change(income, prevIn), 'Semua uang masuk yang dicatat pada periode ini.'],
       ['Pengeluaran', rp(out), change(out, prevOut), 'Semua belanja dan pembayaran pada periode ini.'],
@@ -58,7 +59,7 @@ window.Report = function (ctx) {
       ['Ditabung', rp(saved), '-', 'Setoran dikurangi penarikan target tabungan; bukan pengeluaran.']
     ], [30, 34, 30, 88], [1]);
 
-    const about = { 'Rutin per hari': 'Rata-rata belanja harian tanpa sewa dan dana darurat.', 'Perkiraan akhir': 'Proyeksi total pengeluaran di akhir periode bila pola berlanjut.', 'Aman per hari': 'Batas belanja per hari agar tidak melewati anggaran atau pemasukan.', 'Hari tanpa belanja': 'Jumlah hari tanpa satu pun pengeluaran.' };
+    const about = { 'Rutin per hari': 'Rata-rata belanja harian tanpa sewa dan dana darurat.', 'Perkiraan akhir': 'Proyeksi total pengeluaran di akhir periode bila pola berlanjut.', 'Aman per hari': 'Saldo di luar Dana Darurat dibagi sisa hari, dibatasi sisa anggaran bila ada.', 'Hari tanpa belanja': 'Jumlah hari tanpa satu pun pengeluaran.' };
     const kpis = [...document.querySelectorAll('#kpis .card')].map(c => [...c.children].map(x => x.textContent));
     if (kpis.length) {
       section('Indikator harian', 'Angka bantu untuk mengatur belanja sampai gajian berikutnya.');

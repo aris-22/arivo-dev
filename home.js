@@ -56,15 +56,14 @@ window.Home = function (ctx) {
     const txs = Ledger.summaryTxs(db).map(t => ({ ...t, period: Ledger.periodOf(t.date, ctx.cut()) }));
     const mine = txs.filter(t => t.period === m && t.type === 'expense');
     const sum = Ledger.monthSummary(txs, m), left = Ledger.daysBetween(now, end) + 1, elapsed = Ledger.daysBetween(start, now) + 1;
-    const prevM = Ledger.shiftMonth(m, -1), before = Ledger.monthSummary(txs, prevM);
+    const prevM = Ledger.shiftMonth(m, -1), prevStart = Ledger.periodRange(prevM, ctx.cut()).start, until = Ledger.addDays(prevStart, elapsed - 1);
+    // Dibandingkan dengan jumlah hari yang sama di periode lalu supaya adil
+    const before = Ledger.monthSummary(now < end ? txs.filter(t => t.period !== prevM || t.date <= until) : txs, prevM);
     const saved = txs.filter(t => t.period === m && t.type === 'save').reduce((a, t) => a + t.amount, 0);
 
     // Kartu utama: total saldo lalu tiga angka periode ini
-    const total = Object.values(Ledger.balances(db.accounts, db.transactions)).reduce((a, b) => a + b, 0);
-    // Dana Darurat (saldo target yang diikuti) masuk Tabungan; talangan kantor yang belum diganti tidak ikut dibelanjakan
-    const fund = (db.goals || []).find(g => /dana darurat/i.test(String(g.name)));
-    const reserved = fund ? Ledger.goalSaved(fund, db.accounts, db.transactions) : 0;
-    const waiting = Ledger.pendingClaims(db.transactions).reduce((a, t) => a + t.amount, 0);
+    // Dana Darurat (saldo target yang diikuti) masuk Tabungan
+    const { fund, reserved, total, budget, cash, rest, perDay } = Ledger.safeDaily(db, sum.expense, now, end);
     const tile = (cls, name, value, note, go) => {
       const b = el('button', 'stat ' + cls); b.type = 'button'; b.onclick = go;
       b.append(el('span', 'mute', name), el('span', 'num', rp(value)), el('span', 'mute', note)); return b;
@@ -80,20 +79,17 @@ window.Home = function (ctx) {
     $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats, $('accStrip'));
     ctx.count(amount, 'assets');
 
-    // Aman dibelanjakan: saldo di luar Dana Darurat, dikurangi talangan kantor yang belum diganti.
-    // Kalau anggaran total sudah diisi, dibatasi juga oleh sisa anggaran.
-    const budget = db.budgets.find(b => b.scope === 'total'), cash = Math.max(0, total - reserved);
+    // Aman dibelanjakan (rumusnya di Ledger.safeDaily, sama dengan Reports)
     const hero = $('homeHero');
     const note = [];
     if (reserved) note.push(`Dana Darurat ${rp(reserved)} tidak dihitung`);
     if (!budget) {
-      const perDay = Math.floor(cash / left / 1000) * 1000;
       hero.replaceChildren(el('div', 'mute', 'Aman dibelanjakan per hari'),
         el('div', 'big', rp(perDay)),
         el('div', 'mute', `Saldo di luar Dana Darurat ${rp(cash)} untuk ${left} hari, sampai ${dm(end)}`),
         ...(note.length ? [el('div', 'mute', note.join(' · '))] : []));
     } else {
-      const rest = budget.amount - sum.expense, free = Math.min(rest, cash), perDay = Math.max(0, Math.floor(free / left / 1000) * 1000);
+      
       const meter = el('div', 'meter'), fill = el('i', rest < 0 ? 'over' : '');
       fill.style.width = Math.min(sum.expense / budget.amount, 1) * 100 + '%'; meter.append(fill);
       hero.replaceChildren(el('div', 'mute', rest < 0 ? '⚠️ Lewat anggaran' : 'Aman dibelanjakan per hari'),
@@ -118,7 +114,7 @@ window.Home = function (ctx) {
     }) : [el('p', 'mute', db.bills.length ? 'Semua tagihan periode ini sudah dibayar.' : 'Belum ada tagihan yang dicatat.')]));
 
     // Insight singkat, dibandingkan dengan jumlah hari yang sama di periode lalu
-    const tips = [], prevStart = Ledger.periodRange(prevM, ctx.cut()).start, until = Ledger.addDays(prevStart, elapsed - 1);
+    const tips = [];
     const prev = txs.filter(t => t.period === prevM && t.type === 'expense' && t.date <= until).reduce((a, t) => a + t.amount, 0);
     const upTo = mine.filter(t => t.date <= now).reduce((a, t) => a + t.amount, 0);
     if (prev && upTo) {
@@ -154,7 +150,7 @@ window.Home = function (ctx) {
       const days = Array.from({ length: Ledger.daysBetween(r.start, r.end) + 1 }, (_, i) => {
         const d = Ledger.addDays(r.start, i); return { d, v: total(spent.filter(t => t.date === d)) };
       });
-      const n = days.length, W = 300, H = 100, max = Math.max(1, ...days.map(x => x.v)), read = el('div', 'mute', 'Arahkan ke grafik untuk melihat harinya.');
+      const n = days.length, W = 300, H = 100, max = Math.max(1, ...days.map(x => x.v)), read = el('div', 'mute', matchMedia('(hover:none)').matches ? 'Geser di grafik untuk melihat harinya.' : 'Arahkan ke grafik untuk melihat harinya.');
       const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg');
       svg.setAttribute('viewBox', `0 0 ${W} ${H}`); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'bars');
       const slot = W / n, bw = Math.max(1, slot * 0.7);

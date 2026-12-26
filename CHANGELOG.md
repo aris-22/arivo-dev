@@ -1,5 +1,12 @@
 # Riwayat perubahan
 
+## 1.9.18 (26 Des 2026)
+
+- Aman per hari di Reports memakai rumus yang sama dengan Beranda (`Ledger.safeDaily`).
+- Pembanding periode berjalan memakai jumlah hari yang sama (Beranda, Reports, PDF).
+- Landscape: grafik beranda mengisi kartunya, tab lebih lebar.
+- Petunjuk grafik di HP: "Geser di grafik".
+
 ## 1.9.17 (26 Des 2026)
 
 - Portrait: pengingat pindah ke menu tombol di samping Catat Transaksi.
