@@ -16,7 +16,7 @@
 | laporanBulanan | tanggal 1, sekitar pukul 07.00 WIB | jalankan `aktifkanLaporan` |
 | cadanganMingguan | Minggu, sekitar pukul 22.00 WIB | jalankan `aktifkanCadangan` |
 
-Tanggal gajian untuk laporan email ada di `GAJIAN` pada `Laporan.gs`, terpisah dari Settings aplikasi. Kalau diubah, ubah keduanya.
+Laporan email mengikuti tanggal gajian di Settings aplikasi setelah tersinkron. `GAJIAN` pada `Laporan.gs` hanya dipakai bila tanggal itu belum pernah diubah.
 
 ## Memperbarui
 - **Aplikasi:** naikkan `VERSI` di `sw.js`, nomor versi di Settings, dan `CHANGELOG.md`, lalu push ke `main`.

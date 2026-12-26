@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.1 (27 Des 2026)
+
+- Panel atas (rentang waktu, filter, unduh, lonceng) kini menempel juga di landscape. Perkiraan akhir ikut menghitung tagihan yang belum dibayar. Tagihan di Bills dan Beranda sama di mode Kalender. Tanggal gajian ikut tersinkron dan dipakai laporan email. Target tabungan tidak putus saat akun bernama sama digabung. Tombol kecil diperbesar.
+
 ## 1.10.0 (27 Des 2026)
 
 - Beranda: jatah harian jadi angka besar dengan rincian saat diketuk, dan kini dikurangi tagihan yang belum dibayar serta semua akun target. Grafik memotong hari yang sangat tinggi dan menulis nominalnya. Form Bills dan Budget jadi pop-up. Tab lebih tinggi, tampilan tablet lebih lebar, tanggal ganda di History dihapus. Logo inisial di History dan Reports tampil lagi. Laporan email memakai aturan tabungan yang sama dengan aplikasi.

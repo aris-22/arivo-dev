@@ -34,7 +34,9 @@
     if (r.merchant) t.merchant = r.merchant;
     return t;
   }
-  const stateOf = db => ({ accounts: db.accounts, categories: db.categories, bills: db.bills || [], budgets: db.budgets || [], goals: db.goals || [], removed: db.removed || [], ...(db.assets ? { assets: db.assets } : {}), ...(db.logos && Object.keys(db.logos).length ? { logos: db.logos } : {}) });
+  // Tanggal gajian ikut tersinkron; yang terakhir diubah menang
+  const newer = (a, b) => !a ? b : !b || a.t >= b.t ? a : b;
+  const stateOf = db => ({ ...(db.settings ? { settings: db.settings } : {}), accounts: db.accounts, categories: db.categories, bills: db.bills || [], budgets: db.budgets || [], goals: db.goals || [], removed: db.removed || [], ...(db.assets ? { assets: db.assets } : {}), ...(db.logos && Object.keys(db.logos).length ? { logos: db.logos } : {}) });
   // Logo digabung per nama: yang paling baru menang (u kosong = dihapus), supaya logo perangkat lain tidak tertimpa
   function mergeLogos(a, b) {
     const out = {};
@@ -57,12 +59,12 @@
   // ---------- pengaturan (akun, kategori, tagihan, dst.) digabung per butir
   const LISTS = ['accounts', 'categories', 'bills', 'budgets', 'goals', 'assets'];
   const baseOf = db => {
-    const out = { logos: digest(hash(mergeLogos(db.logos))), removed: digest(hash((db.removed || []).slice().sort())) };
+    const out = { logos: digest(hash(mergeLogos(db.logos))), removed: digest(hash((db.removed || []).slice().sort())), settings: digest(hash(db.settings || null)) };
     LISTS.forEach(k => { out[k] = {}; (db[k] || []).forEach(x => out[k][x.id] = digest(hash(x))); });
     out.names = {}; (db.accounts || []).concat(db.categories || []).forEach(x => out.names[x.id] = x.name);
     return out;
   };
-  const same = (a, b) => a.logos === b.logos && a.removed === b.removed && LISTS.every(k => {
+  const same = (a, b) => a.logos === b.logos && a.removed === b.removed && (a.settings || digest('null')) === (b.settings || digest('null')) && LISTS.every(k => {
     const x = a[k] || {}, y = b[k] || {}, ids = Object.keys(x);
     return ids.length === Object.keys(y).length && ids.every(id => x[id] === y[id]);
   });
@@ -93,6 +95,7 @@
       if (list.length || k !== 'assets' || mine.assets || theirs.assets) out[k] = list;
     });
     out.bills = out.bills.map(x => moved[x.account_id] || moved[x.category_id] ? Object.assign({}, x, { account_id: moved[x.account_id] || x.account_id, category_id: moved[x.category_id] || x.category_id }) : x);
+    out.goals = out.goals.map(x => moved[x.account_id] ? Object.assign({}, x, { account_id: moved[x.account_id] }) : x);
     out.removed = [...new Set((theirs.removed || []).concat(mine.removed || []))];
     out.logos = mergeLogos(theirs.logos, mine.logos);
     return { state: out, moved };
@@ -128,6 +131,8 @@
     if (snap && theirs) ({ state, moved } = mergeState(snap.base, db, theirs, new Set(changed.flatMap(t => [t.account_id, t.to_account_id, t.category_id]))));
     else state = Object.assign({}, theirs || stateOf(db));
     state.logos = mergeLogos(theirLogos, db.logos);
+    const settings = newer(theirs && theirs.settings, db.settings);
+    if (settings) state.settings = settings;
     const next = Object.assign({}, db, state);
     LISTS.forEach(k => { if (next[k]) next[k] = next[k].slice(); });
     // Tanpa snapshot, akun dan kategori dicocokkan lewat nama karena id tiap perangkat berbeda

@@ -3,7 +3,7 @@
  * dan disimpan di folder "Laporan" di samping Google Sheets ini.
  * Jalankan aktifkanLaporan() sekali. Tidak ada alamat email atau id di kode ini.
  */
-const GAJIAN = 30; // samakan dengan tanggal gajian di Settings; 1 = bulan kalender
+const GAJIAN = 30; // dipakai hanya bila tanggal gajian belum pernah diubah di Settings aplikasi; 1 = bulan kalender
 
 function aktifkanLaporan() {
   ScriptApp.getProjectTriggers().filter(t => t.getHandlerFunction() === 'laporanBulanan').forEach(t => ScriptApp.deleteTrigger(t));
@@ -11,7 +11,7 @@ function aktifkanLaporan() {
 }
 
 function laporanBulanan() {
-  const today = ymd_(new Date()), r = hitungLaporan_(read_('transaksi').filter(t => t.tanggal && !t.dihapus), state_() || {}, today, GAJIAN);
+  const today = ymd_(new Date()), state = state_() || {}, r = hitungLaporan_(read_('transaksi').filter(t => t.tanggal && !t.dihapus), state, today, gajian_(state));
   const name = 'Arivo Report ' + r.bulan + '.pdf';
   const pdf = Utilities.newBlob(htmlLaporan_(r), 'text/html', 'laporan.html').getAs('application/pdf').setName(name);
   let url = '', masalah = null;
@@ -19,6 +19,7 @@ function laporanBulanan() {
   GmailApp.sendEmail(Session.getEffectiveUser().getEmail(), 'Arivo Report ' + r.judul, ringkas_(r) + (url ? '\n\nPDF: ' + url : ''), { attachments: [pdf], name: 'Arivo', htmlBody: htmlEmail_(r, url) });
   if (masalah) throw masalah;
 }
+const gajian_ = state => Number((state.settings || {}).payday) || GAJIAN;
 function simpanLaporan_(name, pdf) {
   const folder = subFolder_('Laporan'), old = folder.getFilesByName(name);
   while (old.hasNext()) old.next().setTrashed(true); // laporan periode yang sama diganti
