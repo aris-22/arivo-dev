@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.19 (26 Des 2026)
+
+- Reports: perubahan Selisih ditulis dalam rupiah, bukan persen.
+
 ## 1.9.18 (26 Des 2026)
 
 - Aman per hari di Reports memakai rumus yang sama dengan Beranda (`Ledger.safeDaily`).

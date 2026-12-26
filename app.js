@@ -449,6 +449,9 @@
     const pair = el('div', 'grid split');
     const savedNow = txs.filter(t => t.type === 'save' && t.period === m).reduce((x, t) => x + t.amount, 0);
     pair.append(stat('Pemasukan', s.income, p.income, true, 'big'), stat('Selisih', net, p.income - p.expense, true, 'big' + (net < 0 ? ' out' : '')));
+    // Selisih bisa mendekati nol atau minus, jadi persentasenya menyesatkan: pakai nominal
+    const gapNow = net - (p.income - p.expense);
+    pair.lastChild.lastChild.textContent = p.income || p.expense ? `${gapNow < 0 ? 'turun' : 'naik'} ${rp(Math.abs(gapNow))} vs ${ran ? ran + ' hari ' : ''}${short(prevM)}` : '';
     const used = s.income ? Math.round(s.expense / s.income * 100) : null;
     const meter = el('div', 'meter'), bar = el('i', used > 100 ? 'over' : ''); bar.style.width = Math.min(used || 0, 100) + '%'; meter.append(bar);
     const note = el('div', 'mute', used === null ? 'Belum ada pemasukan di periode ini.' : used > 100 ? `⚠️ Pengeluaran ${used}% dari pemasukan` : `${used}% dari pemasukan sudah terpakai`);
