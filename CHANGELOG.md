@@ -1,5 +1,13 @@
 # Riwayat perubahan
 
+## 1.8.0 (26 Des 2026)
+
+- Tabung dihapus dari form. Menabung lewat Transfer ke akun target.
+- Target tabungan wajib terhubung ke akun. Opsi "sudah terkumpul" dan setoran manual dihapus.
+- Logika khusus Dana Darurat dihapus. Transfer ke akun target sudah dihitung sebagai tabungan.
+- Tombol cepat KRL, LRT, dan parkir dihapus.
+- Catat dari teks dihapus. Impor screenshot kini untuk riwayat bank dan e-wallet apa pun.
+
 ## 1.7.4 (26 Des 2026)
 
 - Aman dibelanjakan per hari dibatasi saldo di luar Dana Darurat, dan tidak lagi mengurangkan Dana Darurat dari sisa pemasukan.

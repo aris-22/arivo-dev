@@ -708,7 +708,6 @@
     db = await store.load();
     plan = Plan({ $, el, rp, today, cut, history, checkDue: () => checkDue(), openCheck: () => openCheck(), db: () => db, store: () => store, type: () => type, editingId: () => editing && editing.id,
       refresh: () => render(),
-      startSave: id => { show('add'); reset(); setType('save'); $('goal').value = id; },
       fill: f => {
         show('add'); reset(); setType(f.type); $('date').value = f.date; $('vendor').value = f.vendor; $('amount').value = f.amount.toLocaleString('id-ID');
         if (f.account_id) $('account').value = f.account_id;
@@ -780,34 +779,6 @@
     // Kartu e-Money sebagai akun sendiri: top up = transfer, pemakaian = pengeluaran
     const card = () => db.accounts.find(a => Livin.isEmoney(a.name));
     const ensureCard = async () => { if (!card()) { await store.addAccount({ name: 'e-Money', opening: 0, sort: Math.max(0, ...db.accounts.map(a => a.sort || 0)) + 1 }); opt($('account'), db.accounts); opt($('to'), db.accounts); render(); } };
-    const PAY = [['KRL', 'Public Transportation', 3000], ['LRT', 'Public Transportation', 0], ['Parkir Stasiun', 'Parking Fee', 10000]];
-    // Nominal yang paling sering dari 10 pemakaian terakhir; satu nominal yang tidak biasa tidak ikut terpakai
-    const usualPaid = name => {
-      const last = history().filter(t => t.type === 'expense' && (t.vendor || '').toLowerCase() === name.toLowerCase()).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10).map(t => t.amount);
-      const times = v => last.filter(x => x === v).length;
-      return last.reduce((best, v) => times(v) > times(best) ? v : best, last[0]);
-    };
-    const pay = async (name, group, amount, ask) => { // ask: buka form dulu, nominal bisa disesuaikan
-      $('chooser').classList.add('hide');
-      await ensureCard();
-      const category = db.categories.find(c => c.kind === 'expense' && c.name === group) || db.categories.find(c => c.kind === 'expense');
-      if (!amount || ask) { show('add'); reset(); setType('expense'); $('vendor').value = name; $('category').value = category.id; $('account').value = card().id; if (amount) $('amount').value = amount.toLocaleString('id-ID'); $('amount').focus(); return void $('amount').select(); }
-      const row = { id: crypto.randomUUID(), date: today(), type: 'expense', account_id: card().id, to_account_id: null, category_id: category.id, vendor: name, note: 'e-Money', amount };
-      try { await store.save(row); } catch (e) { return void ux.toast('Gagal menyimpan: ' + e.message); }
-      render();
-      ux.toast(`${name} ${rp(amount)} tercatat`, async () => { await store.remove(row.id); render(); });
-    };
-    const quickPay = () => {
-      const row = el('div', 'row3');
-      PAY.forEach(([name, group, usual]) => {
-        // KRL: tarif mulai Rp3.000 dan bisa lebih, jadi diisi Rp3.000 lalu disesuaikan bila jauh
-        const ask = name === 'KRL', amount = ask ? usual : usualPaid(name) || usual, b = el('button'); b.type = 'button';
-        b.append(el('b', '', name), el('span', 'mute', ask ? `mulai ${rp(amount)}` : amount ? rp(amount) : 'isi nominal'));
-        b.onclick = () => pay(name, group, amount, ask); row.append(b);
-      });
-      $('quickPay').replaceChildren(el('div', 'mute', 'Sekali ketuk, bayar pakai e-Money'), row);
-    };
-    $('fab').addEventListener('click', quickPay);
     let added = true; try { added = !!localStorage.getItem('bukukas-emoney'); } catch (e) {}
     if (!added) ensureCard().then(() => localStorage.setItem('bukukas-emoney', '1')).catch(e => console.error(e));
     claims = Claims({ $, el, rp, today, dmy, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
@@ -910,7 +881,7 @@
     const discard = sources => { if (sources.length && loadSync()) call('rejectDrafts', { sumber: sources }).catch(e => note('Gagal membuang draf di server: ' + e.message)); };
     importer = Importer({ $, el, ensureCard, discard, db: () => db, store: () => store, history, refresh: () => render() });
     $('login').classList.add('hide'); $('rMonth').value = thisPeriod(); show('home');
-    $('types').replaceChildren(...Object.entries(TYPES).map(([t, label]) => {
+    $('types').replaceChildren(...Object.entries(TYPES).filter(([t]) => t !== 'save').map(([t, label]) => {
       const b = el('button', '', label); b.type = 'button'; b.dataset.t = t; b.onclick = () => setType(t); return b;
     }));
     opt($('account'), db.accounts); opt($('to'), db.accounts); $('to').selectedIndex = 1; plan.renderGoals();

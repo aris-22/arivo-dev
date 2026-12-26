@@ -31,8 +31,7 @@ window.Shell = function (ctx) {
   const { $ } = ctx;
   [...$('nav').children].forEach(b => { const span = document.createElement('span'); span.textContent = b.textContent; b.replaceChildren(Icons.make(b.dataset.v), span); });
   Icons.label($('settingsBtn'), 'gear');
-  Icons.label($('shotBtn'), 'camera', 'Impor screenshot GoPay / e-Money');
-  Icons.label($('pasteBtn'), 'paste', 'Catat dari teks / screenshot');
+  Icons.label($('shotBtn'), 'camera', 'Impor screenshot riwayat bank / e-wallet');
   Icons.label($('manageBtn'), 'gear', 'Kelola akun & kategori');
   const open = on => { $('chooser').classList.toggle('hide', !on); if (on) $('chooser').querySelector('[data-pick]').focus(); };
   document.querySelectorAll('[data-pick]').forEach(b => {

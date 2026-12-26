@@ -44,7 +44,7 @@ window.Importer = function (ctx) {
         const words = (data.blocks || []).flatMap(b => b.paragraphs).flatMap(p => p.lines).flatMap(l => l.words).map(x => ({ text: x.text, ...x.bbox }));
         words.width = canvas.width;
         if (Livin.matches(words)) cards.push(Livin.history(words, canvas.width));
-        else groups.push(GoPay.history(words, canvas.width));
+        else { const rows = GoPay.history(words, canvas.width); groups.push(rows.length ? rows : Generic.history(words)); }
       }
       if (cards.length) await ctx.ensureCard();
       const db = ctx.db(), known = { accounts: db.accounts, categories: db.categories, transactions: db.transactions, past: ctx.history(), methods: load(METHODS, {}), aliases: load(ALIASES, {}) };

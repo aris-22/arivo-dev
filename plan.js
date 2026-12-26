@@ -100,10 +100,9 @@ window.Plan = function (ctx) {
   const savedOf = g => Ledger.goalSaved(g, db().accounts, db().transactions);
   const linked = g => db().accounts.find(a => a.id === g.account_id);
   function fillGoalAccounts(id) {
-    $('goalAccount').replaceChildren(new Option('Tidak, catat setoran sendiri', ''), ...db().accounts.map(a => new Option(a.name, a.id)));
-    $('goalAccount').value = id || ''; $('goalOpeningWrap').classList.toggle('hide', !!$('goalAccount').value);
+    $('goalAccount').replaceChildren(...db().accounts.map(a => new Option(a.name, a.id)));
+    $('goalAccount').value = id || '';
   }
-  $('goalAccount').onchange = () => $('goalOpeningWrap').classList.toggle('hide', !!$('goalAccount').value);
   let editGoal = null;
   function resetGoal() { editGoal = null; $('goalForm').reset(); fillGoalAccounts(''); $('goalTitle').textContent = 'Add Goal'; $('goalCancel').classList.add('hide'); $('goalMsg').textContent = ''; }
   function renderGoals() {
@@ -120,9 +119,8 @@ window.Plan = function (ctx) {
       const acc = linked(g);
       if (acc) card.append(el('div', 'mute', `Mengikuti saldo ${acc.name}. Transfer ke akun ini untuk menambah.`));
       const foot = el('div', 'actions');
-      if (!acc) foot.append(button('mini', 'Setor / tarik', () => ctx.startSave(g.id)));
       foot.append(button('mini', 'Ubah', () => {
-        resetGoal(); editGoal = g; $('goalName').value = g.name; $('goalTarget').value = g.target ? g.target.toLocaleString('id-ID') : ''; $('goalOpening').value = g.opening ? g.opening.toLocaleString('id-ID') : ''; $('goalDeadline').value = g.deadline || ''; fillGoalAccounts(g.account_id);
+        resetGoal(); editGoal = g; $('goalName').value = g.name; $('goalTarget').value = g.target ? g.target.toLocaleString('id-ID') : ''; $('goalDeadline').value = g.deadline || ''; fillGoalAccounts(g.account_id);
         $('goalTitle').textContent = 'Edit Goal'; $('goalCancel').classList.remove('hide'); $('goalTitle').scrollIntoView();
       }), twoTap('Hapus', async () => { await ctx.store().removeRow('goals', g.id); renderGoals(); ctx.refresh(); }));
       card.append(foot); return card;
@@ -132,22 +130,14 @@ window.Plan = function (ctx) {
   $('goalCancel').onclick = resetGoal;
   $('goalForm').onsubmit = async ev => {
     ev.preventDefault();
-    const name = $('goalName').value.trim(), target = amountOf('goalTarget'), opening = amountOf('goalOpening');
+    const name = $('goalName').value.trim(), target = amountOf('goalTarget');
     if (!name) return void ($('goalMsg').textContent = 'Isi nama target.');
-    if (target === null || opening === null) return void ($('goalMsg').textContent = 'Nominal tidak valid.');
-    try { await ctx.store().saveRow('goals', { ...(editGoal ? { id: editGoal.id } : {}), name, target, opening, account_id: $('goalAccount').value || null, deadline: $('goalDeadline').value || null }); resetGoal(); renderGoals(); }
+    if (target === null) return void ($('goalMsg').textContent = 'Nominal tidak valid.');
+    if (!$('goalAccount').value) return void ($('goalMsg').textContent = 'Pilih akun yang diikuti. Buat akunnya dulu di Kelola jika belum ada.');
+    try { await ctx.store().saveRow('goals', { ...(editGoal ? { id: editGoal.id } : {}), name, target, opening: 0, account_id: $('goalAccount').value, deadline: $('goalDeadline').value || null }); resetGoal(); renderGoals(); }
     catch (e) { $('goalMsg').textContent = 'Gagal menyimpan: ' + e.message; }
   };
 
-  // ---------- catat dari teks (notifikasi, email, atau teks yang disalin dari screenshot)
-  $('pasteBtn').onclick = () => $('pasteBox').classList.toggle('hide');
-  $('pasteGo').onclick = () => {
-    const found = Parse.receipt($('pasteText').value, { today: ctx.today(), accounts: db().accounts, history: ctx.history() });
-    if (!found.amount) return void ($('pasteMsg').textContent = 'Nominal tidak ditemukan. Pastikan teksnya memuat "Rp".');
-    ctx.fill(found);
-    $('pasteText').value = ''; $('pasteBox').classList.add('hide'); $('chooser').classList.add('hide'); $('pasteMsg').textContent = '';
-    $('msg').textContent = 'Form sudah terisi dari teks. Periksa lalu Simpan.';
-  };
 
   // ---------- pengingat
   const gcal = (title, dates, rule) => 'https://calendar.google.com/calendar/render?' + new URLSearchParams({ action: 'TEMPLATE', text: title, dates, ctz: 'Asia/Jakarta', recur: rule });

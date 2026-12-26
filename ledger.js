@@ -71,8 +71,7 @@
   const goalSaved = (g, accounts, txs) => g.account_id && accounts.some(a => a.id === g.account_id)
     ? balances(accounts, txs)[g.account_id]
     : g.opening + txs.filter(t => t.type === 'save' && t.goal_id === g.id).reduce((x, t) => x + t.amount, 0);
-  // Untuk ringkasan (bukan saldo): uang yang keluar-masuk tabungan dibaca sebagai 'save', bukan pemasukan/pengeluaran.
-  // Transfer ke akun target (+) atau keluar darinya (-), pengeluaran "Emergency Fund" (+), pemasukan bervendor nama target (-).
+  // Untuk ringkasan (bukan saldo): transfer ke akun target (+) atau keluar darinya (-) dibaca sebagai tabungan, bukan pemasukan/pengeluaran.
   // Talangan kantor memakai kolom tag (ikut tersinkron): 'talangan' pada biaya, 'cair' atau 'cair:<id pemasukan>' bila sudah diganti,
   // 'ganti' pada pemasukan penggantinya. Keduanya bukan pengeluaran/pemasukan.
   const hasTag = (t, x) => (t.tags || []).includes(x);
@@ -83,13 +82,10 @@
   }
   function summaryTxs(db) {
     const goals = db.goals || [], linked = new Set(goals.map(g => g.account_id).filter(Boolean));
-    const names = new Set(goals.map(g => String(g.name).trim().toLowerCase())), fund = new Set((db.categories || []).filter(c => c.name === 'Emergency Fund').map(c => c.id));
     const save = (t, amount) => ({ ...t, type: 'save', amount });
     return db.transactions.map(t => {
       if (isClaim(t)) return { ...t, type: 'claim' };
       if (t.type === 'transfer') { const d = (linked.has(t.to_account_id) ? 1 : 0) - (linked.has(t.account_id) ? 1 : 0); return d ? save(t, d * t.amount) : t; }
-      if (t.type === 'expense' && fund.has(t.category_id) && !linked.has(t.account_id)) return save(t, t.amount);
-      if (t.type === 'income' && names.has(String(t.vendor || '').trim().toLowerCase())) return save(t, -t.amount);
       return t;
     });
   }
