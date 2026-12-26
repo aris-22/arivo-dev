@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.15 (26 Des 2026)
+
+- Beranda portrait: tidak lagi terpotong, konten bisa digulir.
+
 ## 1.9.14 (26 Des 2026)
 
 - Responsif: rentang waktu Riwayat wrap, tablet portrait lebih lega.
