@@ -2,7 +2,7 @@
 
 ## 1.9.3 (26 Des 2026)
 
-- Saldo akun pindah ke baris paling atas. Grafik diperpanjang sampai bawah.
+- Saldo akun pindah ke kanan atas. Grafik diperpanjang sampai bawah.
 
 ## 1.9.2 (26 Des 2026)
 
