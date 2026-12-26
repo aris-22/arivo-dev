@@ -157,8 +157,9 @@ window.Plan = function (ctx) {
     };
     const flags = build(), menu = build();
     $('reminders').replaceChildren(...flags);
-    $('qmList').replaceChildren(...(menu.length ? menu : [el('div', 'mute', 'Tidak ada pengingat.')]));
-    $('settingsBtn').classList.toggle('due', flags.length > 0);
+    $('qmList').replaceChildren(...menu);
+    $('bellBtn').classList.toggle('hide', !flags.length);
+    if (!flags.length) $('quickMenu').classList.add('hide');
     const day = now.replace(/-/g, '');
     $('dailyCal').href = gcal('Catat pengeluaran di Arivo', `${day}T214500/${day}T220000`, 'RRULE:FREQ=DAILY');
   }

@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.21 (27 Des 2026)
+
+- Portrait: pengingat pindah ke ikon lonceng di kanan atas. Tombol ⋮ langsung membuka Pengaturan dan selalu tersembunyi saat digulir ke bawah.
+
 ## 1.9.20 (27 Des 2026)
 
 - Portrait: tombol menu cukup ikon ⋮ tanpa latar, dan tersembunyi saat layar digulir ke bawah (tetap tampil kalau ada pengingat).

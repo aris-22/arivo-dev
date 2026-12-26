@@ -644,16 +644,16 @@
   const openHistory = preset => { txPage.open(preset); show('history'); };
   $('accManage').onclick = () => show('settings');
   const portrait = matchMedia('(orientation:portrait)');
-  $('settingsBtn').onclick = () => { if (!portrait.matches) return show('settings'); $('quickMenu').classList.toggle('hide'); };
+  $('settingsBtn').onclick = () => show('settings');
+  $('bellBtn').onclick = () => $('quickMenu').classList.toggle('hide');
   let lastY = 0;
   addEventListener('scroll', () => {
     const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));
     if (y > 8 && Math.abs(y - lastY) < 8) return;
-    $('settingsBtn').classList.toggle('gone', y > 8 && y > lastY && $('quickMenu').classList.contains('hide'));
+    $('settingsBtn').classList.toggle('gone', y > 8 && y > lastY);
     lastY = y;
   }, { passive: true });
-  $('qmSettings').onclick = () => { $('quickMenu').classList.add('hide'); show('settings'); };
-  document.addEventListener('click', ev => { if (!ev.target.closest('#quickMenu,#settingsBtn')) $('quickMenu').classList.add('hide'); });
+  document.addEventListener('click', ev => { if (!ev.target.closest('#quickMenu,#bellBtn')) $('quickMenu').classList.add('hide'); });
   $('nav').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.v === 'history') txPage.open({}); show(b.dataset.v); };
   $('by').onclick = e => { if (e.target.dataset.v) { rBy = e.target.dataset.v; renderReport(); } };
   $('kind').onclick = e => { if (e.target.dataset.v) { rKind = e.target.dataset.v; renderReport(); } };
