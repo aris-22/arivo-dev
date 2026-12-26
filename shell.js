@@ -17,7 +17,7 @@ window.Icons = (() => {
     assets: 'M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12M17 13.5h.01',
     expense: 'M7 17L17 7M8 7h9v9', income: 'M17 7L7 17M16 17H7V8',
     save: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-    transfer: 'M4 8h15l-4-4M20 16H5l4 4'
+    transfer: 'M4 8h15l-4-4M20 16H5l4 4', adjust: 'M4 7h16M4 17h16M9 4v6M15 14v6'
   };
   const make = name => {
     const NS = 'http://www.w3.org/2000/svg', s = document.createElementNS(NS, 'svg'), p = document.createElementNS(NS, 'path');

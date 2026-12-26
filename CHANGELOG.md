@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.8.1 (26 Des 2026)
+
+- Aman dibelanjakan per hari dihitung dari saldo di luar Dana Darurat, dikurangi talangan menunggu. Tanpa anggaran, sisa pemasukan tidak dipakai lagi.
+- Sesuaikan saldo ada di pilihan awal catat transaksi.
+
 ## 1.8.0 (26 Des 2026)
 
 - Tabung dihapus dari form. Menabung lewat Transfer ke akun target.
