@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.8 (26 Des 2026)
+
+- Riwayat di landscape memakai dua kolom.
+
 ## 1.9.7 (26 Des 2026)
 
 - Saldo akun masuk ke kartu Total saldo, satu baris yang bisa digulir.
