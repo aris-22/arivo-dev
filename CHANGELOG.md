@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.9.7 (26 Des 2026)
+
+- Saldo akun masuk ke kartu Total saldo, satu baris yang bisa digulir.
+- Daftar transaksi terbaru di landscape lebih ringkas.
+
 ## 1.9.6 (26 Des 2026)
 
 - Saldo akun di beranda hanya logo dan total saldo. Kelola akun lewat tombol ⋯.

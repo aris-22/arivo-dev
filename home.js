@@ -77,7 +77,7 @@ window.Home = function (ctx) {
       fund ? tile('sav', 'Tabungan', reserved, fund.account_id ? `saldo ${(db.accounts.find(a => a.id === fund.account_id) || {}).name || 'akun Dana Darurat'}` : 'saldo Dana Darurat', () => ctx.show('budget'))
         : tile('sav', 'Tabungan', saved, saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
     const amount = el('div', 'hero', rp(total));
-    $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats);
+    $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats, $('accStrip'));
     ctx.count(amount, 'assets');
 
     // Aman dibelanjakan: saldo di luar Dana Darurat, dikurangi talangan kantor yang belum diganti.
