@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.7.3 (26 Des 2026)
+
+- Pengeluaran dari akun Dana Darurat diberi tanda "pakai Dana Darurat" di riwayat. Tanda ini ikut berubah bila pengeluarannya pindah ke akun lain.
+
 ## 1.7.2 (26 Des 2026)
 
 - Aman dibelanjakan per hari tidak lagi menghitung saldo Dana Darurat dan talangan kantor yang belum diganti. Saldo Dana Darurat masuk ke kartu Tabungan.

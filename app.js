@@ -251,7 +251,9 @@
     const acc = name(db.accounts, t.account_id);
     const title = t.type === 'transfer' ? `${acc} → ${name(db.accounts, t.to_account_id)}`
       : t.type === 'adjust' ? 'Penyesuaian saldo' : t.type === 'save' ? `${t.amount < 0 ? 'Tarik dari' : 'Setor ke'} ${goalName(t.goal_id)}` : (t.vendor || name(db.categories, t.category_id));
-    const sub = [t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, Ledger.isClaim(t) ? (t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
+    const fundAcc = Ledger.fundAccountId(db.goals);
+    const fromFund = t.type === 'expense' && !!fundAcc && t.account_id === fundAcc;
+    const sub = [t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
     const row = el('div', 'row'), left = el('div');
     left.append(el('div', '', title), el('div', 'mute', sub));
     const minus = t.type === 'expense' || t.amount < 0;

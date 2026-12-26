@@ -138,6 +138,8 @@
     return found.sort((a, b) => b.amount - a.amount).slice(0, 5);
   }
 
-  const api = { summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, periodOf, periodRange, billDues, daysBetween, addDays };
+  // Akun yang dipakai target Dana Darurat (null bila belum ditautkan)
+  function fundAccountId(goals) { const g = (goals || []).find(x => /dana darurat/i.test(String(x.name))); return g && g.account_id || null; }
+  const api = { fundAccountId, summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);
