@@ -89,7 +89,7 @@ window.Home = function (ctx) {
       fill.style.width = Math.min(sum.expense / limit, 1) * 100 + '%'; meter.append(fill);
       hero.replaceChildren(el('div', 'mute', rest < 0 ? `⚠️ Lewat ${budget ? 'anggaran' : 'pemasukan'}` : 'Aman dibelanjakan per hari'),
         el('div', 'big', rp(rest < 0 ? -rest : perDay)),
-        el('div', 'mute', rest < 0 ? `${left} hari lagi sampai periode berakhir` : `Sisa ${rp(free)} untuk ${left} hari, sampai ${dm(end)}`),
+        el('div', 'mute', rest < 0 ? `${left} hari lagi sampai periode berakhir` : free < 0 ? `Dana Darurat dan talangan melebihi sisa ${rp(rest)}` : `Sisa ${rp(free)} untuk ${left} hari, sampai ${dm(end)}`),
         waiting ? el('div', 'mute', `Tidak ikut dihitung: talangan menunggu ${rp(waiting)}`) : '',
         meter, el('div', 'mute', `Terpakai ${rp(sum.expense)} dari ${budget ? 'anggaran' : 'pemasukan'} ${rp(limit)} (${Math.round(sum.expense / limit * 100)}%)`));
     }
