@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.8.3 (26 Des 2026)
+
+- Talangan kantor tidak lagi dikurangkan dari Aman dibelanjakan, karena uangnya sudah keluar dari saldo saat dicatat.
+- Grafik mingguan lebih tinggi.
+
 ## 1.8.2 (26 Des 2026)
 
 - Petunjuk grafik mingguan tidak lagi terpotong di layar kecil.

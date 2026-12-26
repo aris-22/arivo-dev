@@ -82,11 +82,10 @@ window.Home = function (ctx) {
 
     // Aman dibelanjakan: saldo di luar Dana Darurat, dikurangi talangan kantor yang belum diganti.
     // Kalau anggaran total sudah diisi, dibatasi juga oleh sisa anggaran.
-    const budget = db.budgets.find(b => b.scope === 'total'), cash = Math.max(0, total - reserved - waiting);
+    const budget = db.budgets.find(b => b.scope === 'total'), cash = Math.max(0, total - reserved);
     const hero = $('homeHero');
     const note = [];
     if (reserved) note.push(`Dana Darurat ${rp(reserved)} tidak dihitung`);
-    if (waiting) note.push(`talangan menunggu ${rp(waiting)} dikurangkan`);
     if (!budget) {
       const perDay = Math.floor(cash / left / 1000) * 1000;
       hero.replaceChildren(el('div', 'mute', 'Aman dibelanjakan per hari'),
@@ -94,7 +93,7 @@ window.Home = function (ctx) {
         el('div', 'mute', `Saldo di luar Dana Darurat ${rp(cash)} untuk ${left} hari, sampai ${dm(end)}`),
         ...(note.length ? [el('div', 'mute', note.join(' · '))] : []));
     } else {
-      const rest = budget.amount - sum.expense, free = Math.min(rest - waiting, cash), perDay = Math.max(0, Math.floor(free / left / 1000) * 1000);
+      const rest = budget.amount - sum.expense, free = Math.min(rest, cash), perDay = Math.max(0, Math.floor(free / left / 1000) * 1000);
       const meter = el('div', 'meter'), fill = el('i', rest < 0 ? 'over' : '');
       fill.style.width = Math.min(sum.expense / budget.amount, 1) * 100 + '%'; meter.append(fill);
       hero.replaceChildren(el('div', 'mute', rest < 0 ? '⚠️ Lewat anggaran' : 'Aman dibelanjakan per hari'),
