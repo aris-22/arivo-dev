@@ -1,5 +1,13 @@
 # Riwayat perubahan
 
+## 1.6.2 (26 Des 2026)
+
+- Khusus DEV: tombol "Samakan dengan production (buang data uji)" di Google Sheets Sync. Production hanya dibaca.
+
+## 1.6.1 (26 Des 2026)
+
+- Tombol cepat KRL mengisi form dengan Rp3.000 (tarif minimum), bisa diubah sebelum disimpan.
+
 ## 1.6.0 (26 Des 2026)
 
 - Mutasi Dana Darurat (transfer ke/dari akun target, kategori Emergency Fund, pemasukan bervendor nama target) dihitung sebagai tabungan, bukan pemasukan/pengeluaran. Saldo tidak berubah.

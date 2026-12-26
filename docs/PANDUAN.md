@@ -16,7 +16,7 @@
 ### Yang Anda lakukan
 | Kapan | Apa |
 |---|---|
-| Saat bayar KRL, LRT, parkir | Tombol cepat, sekali ketuk |
+| Saat bayar KRL, LRT, parkir | Tombol cepat (KRL: cek nominal lalu simpan) |
 | Saat ada notifikasi GoPay | Ketuk punggung iPhone dua kali (Shortcut) |
 | Saat bayar tunai | Tombol **Catat Transaksi** |
 | Malam hari, sekitar 2 menit | Buka Arivo, cek draf, tambahkan yang belum tercatat |
@@ -27,7 +27,7 @@ Pengingat malam opsional: **Settings > Reminders > Ingatkan catat tiap 21.45** m
 
 ## Mencatat
 - **Manual:** tombol **Catat Transaksi**, lalu pilih Keluar, Masuk, Tabung, atau Transfer. Saran dari riwayat bisa diketuk untuk mengisi form.
-- **Tombol cepat:** KRL, LRT, parkir dengan nominal yang paling sering; bisa diurungkan.
+- **Tombol cepat:** KRL membuka form berisi Rp3.000 (tarif minimum), ubah bila jauh atau PP, lalu simpan. LRT dan parkir memakai nominal yang paling sering; bisa diurungkan.
 - **Screenshot:** riwayat GoPay atau e-Money (Livin'), dibaca di perangkat.
 - **Teks:** tempel teks notifikasi atau email, form terisi.
 - **Shortcut iPhone:** lihat [notifikasi.md](notifikasi.md).

@@ -193,6 +193,18 @@
     db.transactions.filter(t => !t.demo).forEach(t => tx[t.id] = canon(toRow(t, db)));
     return Object.assign({ tx, base: baseOf(db) }, old && old.seen ? { seen: old.seen } : {});
   };
-  const api = { run, mergeLogos, toRow, fromRow, toDraft, snapshotOf };
+  // Jadikan sheet tujuan sama persis dengan data sumber (dipakai versi DEV untuk membuang data uji)
+  async function mirror(source, call) {
+    const ask = async (action, body) => { const r = await call(action, body); if (!r.ok) throw new Error(r.error); return r; };
+    const real = source.transactions.filter(t => !t.demo);
+    if (!real.length) throw new Error('Data sumber kosong, tidak ada yang disalin.');
+    const got = await ask('pull', {}), there = new Map(got.transaksi.map(r => [r.id, canon(r)]));
+    const rows = real.map(t => toRow(t, source)).filter(usable), ids = new Set(rows.map(r => r.id));
+    const upsert = rows.filter(r => there.get(r.id) !== canon(r)), remove = [...there.keys()].filter(id => !ids.has(id));
+    const state = stateOf(source); delete state.logos;
+    await ask('push', { upsert, remove, state, keepLogos: true });
+    return { changed: upsert.length, removed: remove.length };
+  }
+  const api = { mirror, run, mergeLogos, toRow, fromRow, toDraft, snapshotOf };
   if (typeof module !== 'undefined') module.exports = api; else root.Sync = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -765,11 +765,11 @@
       const times = v => last.filter(x => x === v).length;
       return last.reduce((best, v) => times(v) > times(best) ? v : best, last[0]);
     };
-    const pay = async (name, group, amount) => {
+    const pay = async (name, group, amount, ask) => { // ask: buka form dulu, nominal bisa disesuaikan
       $('chooser').classList.add('hide');
       await ensureCard();
       const category = db.categories.find(c => c.kind === 'expense' && c.name === group) || db.categories.find(c => c.kind === 'expense');
-      if (!amount) { show('add'); reset(); setType('expense'); $('vendor').value = name; $('category').value = category.id; $('account').value = card().id; return void $('amount').focus(); }
+      if (!amount || ask) { show('add'); reset(); setType('expense'); $('vendor').value = name; $('category').value = category.id; $('account').value = card().id; if (amount) $('amount').value = amount.toLocaleString('id-ID'); $('amount').focus(); return void $('amount').select(); }
       const row = { id: crypto.randomUUID(), date: today(), type: 'expense', account_id: card().id, to_account_id: null, category_id: category.id, vendor: name, note: 'e-Money', amount };
       try { await store.save(row); } catch (e) { return void ux.toast('Gagal menyimpan: ' + e.message); }
       render();
@@ -778,9 +778,10 @@
     const quickPay = () => {
       const row = el('div', 'row3');
       PAY.forEach(([name, group, usual]) => {
-        const amount = usualPaid(name) || usual, b = el('button'); b.type = 'button';
-        b.append(el('b', '', name), el('span', 'mute', amount ? rp(amount) : 'isi nominal'));
-        b.onclick = () => pay(name, group, amount); row.append(b);
+        // KRL: tarif mulai Rp3.000 dan bisa lebih, jadi diisi Rp3.000 lalu disesuaikan bila jauh
+        const ask = name === 'KRL', amount = ask ? usual : usualPaid(name) || usual, b = el('button'); b.type = 'button';
+        b.append(el('b', '', name), el('span', 'mute', ask ? `mulai ${rp(amount)}` : amount ? rp(amount) : 'isi nominal'));
+        b.onclick = () => pay(name, group, amount, ask); row.append(b);
       });
       $('quickPay').replaceChildren(el('div', 'mute', 'Sekali ketuk, bayar pakai e-Money'), row);
     };
@@ -857,6 +858,28 @@
       $('syncReset').textContent = 'Ambil ulang dari Sheets';
       db.transactions = db.transactions.filter(t => t.demo); keepJson('bukukas-snapshot', null); await syncNow();
     };
+    if (window.ARIVO_DEV) { // buang data uji: DEV disamakan lagi dengan production di perangkat ini
+      const btn = $('devMirror'), label = btn.textContent; btn.classList.remove('hide');
+      btn.onclick = async () => {
+        const cfg = loadSync(), prod = window.prodData();
+        if (!prod || !prod.transactions || !prod.transactions.length) return note('Data production tidak ada di perangkat ini. Buka Arivo yang asli dulu, lalu coba lagi.');
+        if (cfg && cfg.url === window.prodSyncUrl()) return note('Sambungan DEV mengarah ke production. Dibatalkan.');
+        if (btn.textContent === label) return void (btn.textContent = 'Ketuk lagi: data uji di DEV akan dibuang');
+        btn.textContent = label;
+        if (busy) return note('Sinkron sedang berjalan, coba sebentar lagi.');
+        busy = true; clearTimeout(timer); btn.disabled = true; note('Menyamakan dengan production…');
+        try {
+          const res = cfg ? await Sync.mirror(prod, call) : null;
+          db = JSON.parse(JSON.stringify(prod)); delete db.logos;
+          keepBoth(cfg ? Sync.snapshotOf(db) : null);
+          localStorage.removeItem('bukukas-drafts');
+          sessionStorage.setItem('arivo-dev-mirror', res ? `DEV sudah sama dengan production: ${res.changed} dikembalikan, ${res.removed} data uji dihapus.` : 'DEV di perangkat ini sudah sama dengan production.');
+          location.reload();
+        } catch (e) { busy = false; btn.disabled = false; note('Gagal menyamakan: ' + e.message); }
+      };
+      const done = sessionStorage.getItem('arivo-dev-mirror');
+      if (done) { sessionStorage.removeItem('arivo-dev-mirror'); setTimeout(() => ux.toast(done), 600); }
+    }
     $('syncOff').onclick = () => { keepJson('bukukas-sync', null); keepJson('bukukas-snapshot', null); $('syncUrl').value = $('syncKey').value = ''; note('Sambungan diputus. Data di perangkat ini tetap ada.'); };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) syncNow(); });
     setTimeout(syncNow, 300);
