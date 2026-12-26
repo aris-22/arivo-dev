@@ -264,20 +264,16 @@
     row.onclick = () => edit(t); return ux.swipe(row, t);
   }
 
-  let showEmpty = false;
   function render() {
     const bal = Ledger.balances(db.accounts, db.transactions);
     $('total').textContent = rp(Object.values(bal).reduce((a, b) => a + b, 0));
-    const used = db.accounts.filter(a => bal[a.id]), empty = used.length ? db.accounts.length - used.length : 0;
-    $('balances').replaceChildren(...[...(showEmpty || !used.length ? db.accounts : used)].sort((a, b) => bal[b.id] - bal[a.id]).map(a => {
-      const c = el('button', 'card acc'); c.type = 'button'; c.onclick = () => openHistory({ account: a.id, range: 'all' });
-      const head = el('div', 'accHead'); head.append(Brand.badge(a.name, true), el('div', 'mute', a.name)); c.append(head, el('div', 'big', rp(bal[a.id]))); return c;
+    const used = db.accounts.filter(a => bal[a.id]);
+    // Hanya logo dan total saldo; akun kosong disembunyikan dan dikelola lewat tombol titik tiga
+    $('balances').replaceChildren(...[...(used.length ? used : db.accounts)].sort((a, b) => bal[b.id] - bal[a.id]).map(a => {
+      const c = el('button', 'card acc'); c.type = 'button'; c.title = a.name; c.setAttribute('aria-label', `${a.name} ${rp(bal[a.id])}`);
+      c.onclick = () => openHistory({ account: a.id, range: 'all' });
+      const head = el('div', 'accHead'); head.append(Brand.badge(a.name, true)); c.append(head, el('div', 'big', rp(bal[a.id]))); return c;
     }));
-    if (empty) {
-      const more = el('button', 'card acc mute', showEmpty ? 'Sembunyikan' : `+${empty} kosong`);
-      more.type = 'button'; more.id = 'accEmpty'; more.onclick = () => { showEmpty = !showEmpty; render(); };
-      $('balances').append(more);
-    }
     plan.renderReminders();
     claims.renderBanner();
     home.render();

@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.6 (26 Des 2026)
+
+- Saldo akun di beranda hanya logo dan total saldo. Kelola akun lewat tombol ⋯.
+
 ## 1.9.5 (26 Des 2026)
 
 - Saldo akun dan tab di kolom kanan menyesuaikan lebar.
