@@ -85,5 +85,18 @@ window.Claims = function (ctx) {
   $('claimClose').onclick = () => open(false);
   $('claimSheet').onclick = ev => { if (ev.target === $('claimSheet')) open(false); };
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') open(false); });
-  return { renderBanner };
+  // Tandai banyak talangan sekaligus sebagai sudah diganti kantor, setelah konfirmasi
+  async function markPaid(list) {
+    const db = ctx.db(), pending = new Set(Ledger.pendingClaims(db.transactions).map(t => t.id)), chosen = list.filter(t => pending.has(t.id));
+    if (!chosen.length) return;
+    const amount = sum(chosen), acc = db.accounts.find(a => a.name === 'BTN') || db.accounts[0];
+    if (!window.confirm(`Tandai ${chosen.length} talangan (${rp(amount)}) sudah dibayar kantor?\n\nPenggantian ${rp(amount)} akan dicatat masuk ke ${acc.name} hari ini.`)) return;
+    const income = db.categories.filter(c => c.kind === 'income'), cat = income.find(c => c.name === 'Incoming Transfer') || income[0];
+    const id = crypto.randomUUID();
+    await ctx.store().save({ id, date: today(), type: 'income', account_id: acc.id, to_account_id: null, category_id: cat.id, vendor: 'Penggantian kantor', note: `${chosen.length} talangan`, amount, tags: ['ganti'] });
+    for (const t of chosen) await ctx.store().save({ ...t, tags: ['talangan', 'cair:' + id] });
+    ctx.refresh();
+    ctx.toast(`Penggantian ${rp(amount)} tercatat`, () => ctx.store().remove(id));
+  }
+  return { renderBanner, markPaid };
 };

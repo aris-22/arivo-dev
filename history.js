@@ -82,6 +82,20 @@ window.TxPage = function (ctx) {
     const total = type => summed.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0), income = total('income'), expense = total('expense');
     $('sumIn').textContent = rp(income); $('sumOut').textContent = rp(expense); $('sumNet').textContent = rp(income - expense);
     $('searchInfo').textContent = `${rows.length} transaksi`;
+    // Rekap talangan kantor: yang menunggu dan yang sudah diganti, dengan tombol tandai sekaligus
+    const recap = $('claimRecap'), claimOn = f.type === 'claim';
+    recap.classList.toggle('hide', !claimOn);
+    if (claimOn) {
+      const pendingIds = new Set(Ledger.pendingClaims(db.transactions).map(t => t.id));
+      const pend = rows.filter(t => pendingIds.has(t.id)), paid = rows.filter(t => t.type === 'expense' && Ledger.isClaim(t) && !pendingIds.has(t.id));
+      const total = list => list.reduce((a, t) => a + t.amount, 0);
+      const cell = (label, list) => { const d = el('div'); d.append(el('div', 'mute', label), el('div', 'num', `${list.length} transaksi · ${rp(total(list))}`)); return d; };
+      const go = el('button', '', pend.length ? `Tandai ${pend.length} sudah dibayar kantor` : 'Tidak ada yang menunggu'); go.type = 'button'; go.disabled = !pend.length;
+      go.onclick = () => ctx.markPaid(pend);
+      const box = el('div', 'card'), grid = el('div', 'grid');
+      grid.append(cell('Menunggu diganti kantor', pend), cell('Sudah diganti kantor', paid));
+      box.append(grid, go); recap.replaceChildren(box);
+    }
     $('txCsv').textContent = `⬇ Ekspor CSV (${rows.length})`; $('txCsv').disabled = !rows.length;
 
     const head = $('accountCard'), account = db.accounts.find(a => a.id === f.account);

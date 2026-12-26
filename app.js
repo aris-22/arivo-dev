@@ -760,7 +760,7 @@
     [$('draftOpen'), $('draftSheet')].forEach(n => new MutationObserver(watch).observe(n, { attributes: true, attributeFilter: ['class'] }));
     setTimeout(watch);
     Shell({ $, pick: kind => { show('add'); reset(); setType(kind); } });
-    txPage = TxPage({ $, el, rp, today, cut, db: () => db, row: txRow, exportCsv: rows => io.exportRows(rows) });
+    txPage = TxPage({ $, el, rp, today, cut, db: () => db, row: txRow, exportCsv: rows => io.exportRows(rows), markPaid: list => claims.markPaid(list) });
     assets = Assets({ $, el, rp, today, cut, db: () => db, store: () => store, refresh: () => render(), openAccount: id => openHistory({ account: id, range: 'all' }),
       // Harga saham diambil lewat Apps Script (GOOGLEFINANCE), hanya bila sudah tersambung
       stockPrices: async codes => { if (!loadSync()) return null; const r = await call('prices', { codes }); if (!r.ok) throw new Error(r.error); return r.harga; } });

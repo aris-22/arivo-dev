@@ -1,5 +1,11 @@
 # Riwayat perubahan
 
+## 1.9.0 (26 Des 2026)
+
+- Rekap talangan kantor di filter Talangan kantor.
+- Tandai sekaligus sudah dibayar kantor, dengan konfirmasi.
+- Layar landscape: Total saldo di kanan atas, grafik beranda lebih tinggi.
+
 ## 1.8.5 (26 Des 2026)
 
 - Grafik periode di beranda diberi ruang lebih tinggi di layar landscape.
