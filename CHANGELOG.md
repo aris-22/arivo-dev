@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.7.1 (26 Des 2026)
+
+- History: baris transaksi tanpa latar kartu, dipisah garis tipis. Total harian tetap.
+
 ## 1.7.0 (26 Des 2026)
 
 - Talangan kantor: centang "Diganti kantor" saat mencatat. Tidak dihitung sebagai pengeluaran, dan penggantiannya tidak dihitung pemasukan.
