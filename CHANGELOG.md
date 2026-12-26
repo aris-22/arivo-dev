@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.9.2 (26 Des 2026)
+
+- Saldo akun pindah ke kolom kanan. Pengingat, talangan menunggu, dan draft dikumpulkan di kartu kanan bawah, grafik lebih lebar.
+
 ## 1.9.1 (26 Des 2026)
 
 - Grafik beranda diganti garis mengikuti periode yang dipilih.
