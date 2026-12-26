@@ -1,5 +1,12 @@
 # Riwayat perubahan
 
+## 1.6.0 (26 Des 2026)
+
+- Mutasi Dana Darurat (transfer ke/dari akun target, kategori Emergency Fund, pemasukan bervendor nama target) dihitung sebagai tabungan, bukan pemasukan/pengeluaran. Saldo tidak berubah.
+- Tagihan periode berikutnya bisa dibayar lebih awal.
+- Cek saldo: selisih kurang bisa dicatat sebagai pengeluaran "Tidak tercatat".
+- Kolom Tag dan kode data uji Finku dihapus.
+
 ## 1.5.2 (26 Des 2026)
 - Kolom nominal memberi titik ribuan otomatis saat diketik, termasuk saat mengubah data lama.
 - Target tabungan bisa mengikuti saldo sebuah akun, misalnya dana darurat di Sea Bank.

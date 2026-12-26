@@ -10,18 +10,18 @@ window.Plan = function (ctx) {
   const bar = (ratio, cls) => { const t = el('div', 'track'), i = el('i'); i.style.width = Math.min(Math.max(ratio, 0), 1) * 100 + '%'; i.style.background = cls; t.append(i); return t; };
 
   // ---------- anggaran
-  const periodTx = date => { const p = Ledger.periodOf(date, ctx.cut()); return db().transactions.filter(t => t.type === 'expense' && Ledger.periodOf(t.date, ctx.cut()) === p); };
+  const periodTx = date => { const p = Ledger.periodOf(date, ctx.cut()); return Ledger.summaryTxs(db()).filter(t => t.type === 'expense' && Ledger.periodOf(t.date, ctx.cut()) === p); };
   const matches = (b, t) => b.scope === 'total' || (b.scope === 'bucket' ? Ledger.bucketOf(cat(t.category_id)) === b.name : (b.scope === 'group' ? cat(t.category_id).grp === b.name : cat(t.category_id).name === b.name));
   const isSaving = b => b.scope === 'bucket' && b.name === 'Tabungan';
   const used = (b, date, skip) => periodTx(date).filter(t => t.id !== skip && matches(b, t)).reduce((x, t) => x + t.amount, 0)
     // Setoran ke target juga terhitung menabung
-    + (isSaving(b) ? db().transactions.filter(t => t.type === 'save' && Ledger.periodOf(t.date, ctx.cut()) === Ledger.periodOf(date, ctx.cut())).reduce((x, t) => x + t.amount, 0) : 0);
+    + (isSaving(b) ? Ledger.summaryTxs(db()).filter(t => t.type === 'save' && Ledger.periodOf(t.date, ctx.cut()) === Ledger.periodOf(date, ctx.cut())).reduce((x, t) => x + t.amount, 0) : 0);
   const label = b => b.scope === 'total' ? 'Total pengeluaran' : b.name;
   const status = r => r > 1 ? ['⛔ Lewat anggaran', 'var(--bad)'] : r >= .8 ? ['⚠️ Hampir habis', '#eda100'] : ['✅ Aman', 'var(--acc)'];
 
   // Berapa pemasukan yang sudah diberi pos, dan pembagian pemakaiannya
   function renderAllocation(now) {
-    const m = Ledger.periodOf(now, ctx.cut()), of = month => db().transactions.filter(t => Ledger.periodOf(t.date, ctx.cut()) === month);
+    const m = Ledger.periodOf(now, ctx.cut()), of = month => Ledger.summaryTxs(db()).filter(t => Ledger.periodOf(t.date, ctx.cut()) === month);
     const incomeOf = month => of(month).filter(t => t.type === 'income').reduce((x, t) => x + t.amount, 0);
     const current = incomeOf(m), income = current || incomeOf(Ledger.shiftMonth(m, -1));
     const sum = scope => db().budgets.filter(b => b.scope === scope).reduce((x, b) => x + b.amount, 0);
@@ -31,6 +31,7 @@ window.Plan = function (ctx) {
       if (t.type === 'expense') use[names.indexOf(Ledger.bucketOf(cat(t.category_id)))] += t.amount;
       if (t.type === 'save') use[2] += t.amount;
     });
+    use[2] = Math.max(0, use[2]);
     const strip = values => {
       const bar = el('div', 'alloc'), total = Math.max(income, values.reduce((x, v) => x + Math.max(v, 0), 0)) || 1;
       values.forEach((v, i) => { const s = el('i'); s.style.width = Math.max(v, 0) / total * 100 + '%'; s.style.background = colors[i]; bar.append(s); }); return bar;

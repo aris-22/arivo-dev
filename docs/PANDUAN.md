@@ -1,6 +1,6 @@
 # Panduan Pengguna Arivo
 
-**Versi 1.5.2** · 26 Des 2026 · https://aris-22.github.io/arivo/
+**Versi 1.6.0** · 26 Des 2026 · https://aris-22.github.io/arivo/
 
 ## Jadwal pemakaian
 

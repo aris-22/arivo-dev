@@ -74,7 +74,7 @@ window.Insights = function (ctx) {
   let touched = false;
   function setupRule(refresh) {
     const db = ctx.db(), now = ctx.today(), m = Ledger.periodOf(now, ctx.cut());
-    const income = month => db.transactions.filter(t => t.type === 'income' && Ledger.periodOf(t.date, ctx.cut()) === month).reduce((x, t) => x + t.amount, 0);
+    const income = month => Ledger.summaryTxs(db).filter(t => t.type === 'income' && Ledger.periodOf(t.date, ctx.cut()) === month).reduce((x, t) => x + t.amount, 0);
     const basis = income(Ledger.shiftMonth(m, -1)) || income(m);
     if (!touched) $('ruleIncome').value = basis ? basis.toLocaleString('id-ID') : '';
     const preview = () => {

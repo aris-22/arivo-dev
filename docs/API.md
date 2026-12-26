@@ -1,6 +1,6 @@
 # API Arivo
 
-**Versi 1.5.2** · 26 Des 2026
+**Versi 1.6.0** · 26 Des 2026
 
 Satu alamat: web app Apps Script (`https://script.google.com/macros/s/<ID>/exec`).
 `GET` hanya memastikan server hidup (balasan `{"ok":true,"app":"arivo"}`). Semua data lewat `POST` berisi JSON, `Content-Type: text/plain`.

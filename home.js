@@ -53,7 +53,7 @@ window.Home = function (ctx) {
   function render() {
     const db = ctx.db(), now = ctx.today(), m = Ledger.periodOf(now, ctx.cut()), { start, end } = Ledger.periodRange(m, ctx.cut());
     const cat = id => db.categories.find(c => c.id === id) || {};
-    const txs = db.transactions.map(t => ({ ...t, period: Ledger.periodOf(t.date, ctx.cut()) }));
+    const txs = Ledger.summaryTxs(db).map(t => ({ ...t, period: Ledger.periodOf(t.date, ctx.cut()) }));
     const mine = txs.filter(t => t.period === m && t.type === 'expense');
     const sum = Ledger.monthSummary(txs, m), left = Ledger.daysBetween(now, end) + 1, elapsed = Ledger.daysBetween(start, now) + 1;
     const prevM = Ledger.shiftMonth(m, -1), before = Ledger.monthSummary(txs, prevM);
@@ -70,7 +70,7 @@ window.Home = function (ctx) {
     const stats = el('div', 'stats');
     stats.append(tile('inc', 'Pemasukan', sum.income, vs(sum.income, before.income), list('income')),
       tile('exp', 'Pengeluaran', sum.expense, vs(sum.expense, before.expense), list('expense')),
-      tile('sav', 'Tabungan', saved, sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
+      tile('sav', 'Tabungan', saved, saved < 0 ? 'diambil dari tabungan' : sum.income ? `${Math.round(saved / sum.income * 100)}% pemasukan` : 'periode ini', () => ctx.show('budget')));
     const amount = el('div', 'hero', rp(total));
     $('homeAssets').replaceChildren(el('div', 'mute', 'Total saldo'), amount, stats);
     ctx.count(amount, 'assets');
@@ -124,7 +124,7 @@ window.Home = function (ctx) {
   }
 
   function renderRange(db, now, cat) {
-    const r = rangeOf(now), inside = db.transactions.filter(t => t.date >= r.start && t.date <= r.end);
+    const r = rangeOf(now), inside = Ledger.summaryTxs(db).filter(t => t.date >= r.start && t.date <= r.end);
     const spent = inside.filter(t => t.type === 'expense'), total = list => list.reduce((a, t) => a + t.amount, 0);
     const income = total(inside.filter(t => t.type === 'income')), out = total(spent);
     [...$('span').children].forEach(b => b.classList.toggle('on', b.dataset.v === span));

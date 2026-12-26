@@ -71,6 +71,19 @@
   const goalSaved = (g, accounts, txs) => g.account_id && accounts.some(a => a.id === g.account_id)
     ? balances(accounts, txs)[g.account_id]
     : g.opening + txs.filter(t => t.type === 'save' && t.goal_id === g.id).reduce((x, t) => x + t.amount, 0);
+  // Untuk ringkasan (bukan saldo): uang yang keluar-masuk tabungan dibaca sebagai 'save', bukan pemasukan/pengeluaran.
+  // Transfer ke akun target (+) atau keluar darinya (-), pengeluaran "Emergency Fund" (+), pemasukan bervendor nama target (-).
+  function summaryTxs(db) {
+    const goals = db.goals || [], linked = new Set(goals.map(g => g.account_id).filter(Boolean));
+    const names = new Set(goals.map(g => String(g.name).trim().toLowerCase())), fund = new Set((db.categories || []).filter(c => c.name === 'Emergency Fund').map(c => c.id));
+    const save = (t, amount) => ({ ...t, type: 'save', amount });
+    return db.transactions.map(t => {
+      if (t.type === 'transfer') { const d = (linked.has(t.to_account_id) ? 1 : 0) - (linked.has(t.account_id) ? 1 : 0); return d ? save(t, d * t.amount) : t; }
+      if (t.type === 'expense' && fund.has(t.category_id) && !linked.has(t.account_id)) return save(t, t.amount);
+      if (t.type === 'income' && names.has(String(t.vendor || '').trim().toLowerCase())) return save(t, -t.amount);
+      return t;
+    });
+  }
   // Titik ribuan saat mengetik. Teks yang berisi huruf atau koma dibiarkan apa adanya.
   function groupTyping(value, caret) {
     if (!/^-?[\d.]*$/.test(value)) return null;
@@ -116,6 +129,6 @@
     return found.sort((a, b) => b.amount - a.amount).slice(0, 5);
   }
 
-  const api = { bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { summaryTxs, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

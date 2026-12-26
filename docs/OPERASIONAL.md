@@ -1,6 +1,6 @@
 # Operasional Arivo
 
-**Versi 1.5.2** · 26 Des 2026
+**Versi 1.6.0** · 26 Des 2026
 
 ## Komponen
 | Komponen | Letak |

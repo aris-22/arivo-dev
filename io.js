@@ -125,11 +125,11 @@ window.DataIO = function (ctx) {
   const lower = s => String(s || '').trim().toLowerCase();
   const sig = (date, type, amount, account, vendor) => [date, type, amount, lower(account), lower(vendor)].join('|');
   function plan() {
-    const clearDemo = $('ioClear') && $('ioClear').checked, fallback = $('ioAccount').value;
+    const fallback = $('ioAccount').value;
     const fallbackName = (db().accounts.find(a => a.id === fallback) || {}).name;
     const name = (list, id) => (list.find(x => x.id === id) || {}).name;
     const have = new Map();
-    db().transactions.filter(t => !(clearDemo && t.demo)).forEach(t => { const k = sig(t.date, t.type, t.amount, name(db().accounts, t.account_id), t.vendor); have.set(k, (have.get(k) || 0) + 1); });
+    db().transactions.forEach(t => { const k = sig(t.date, t.type, t.amount, name(db().accounts, t.account_id), t.vendor); have.set(k, (have.get(k) || 0) + 1); });
     const all = interpret(rows, map), good = [], accounts = new Set(), cats = new Map(); let dup = 0, bad = 0, skip = 0;
     all.forEach(t => {
       if (!t) return void bad++;
@@ -174,8 +174,6 @@ window.DataIO = function (ctx) {
       if (filled.length < 2) throw new Error('Berkas kosong');
       header = filled[Math.max(at, 0)].map(String); rows = filled.slice(Math.max(at, 0) + 1); map = guess(header);
       const keep = $('ioAccount').value; ctx.opt($('ioAccount'), db().accounts); if (keep) $('ioAccount').value = keep;
-      $('ioClearWrap').classList.toggle('hide', !db().transactions.some(t => t.demo));
-      $('ioClear').checked = db().transactions.some(t => t.demo);
       mapping(); $('ioStep').classList.remove('hide'); preview();
       if (map.date === undefined) $('ioMsg').textContent = 'Pilih kolom tanggal dan nominal di bawah.';
     } catch (e) { console.error(e); $('ioMsg').textContent = 'Gagal membaca berkas: ' + e.message; }
@@ -184,7 +182,6 @@ window.DataIO = function (ctx) {
   async function run() {
     $('ioGo').disabled = true; $('ioMsg').textContent = 'Mengimpor…';
     try {
-      if ($('ioClear').checked && db().transactions.some(t => t.demo)) ctx.clearDemo();
       const p = plan(), store = ctx.store();
       for (const name of p.accounts) await store.addAccount({ name: name.slice(0, 30), opening: 0, sort: Math.max(0, ...db().accounts.map(a => a.sort || 0)) + 1 });
       for (const c of p.cats) await store.addCategory({ name: c.name.slice(0, 40), kind: c.kind, grp: c.kind === 'income' ? c.name : 'Others', sort: 999 });
@@ -241,7 +238,7 @@ window.DataIO = function (ctx) {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') open(false); });
   $('ioPick').onclick = () => $('ioFile').click();
   $('ioFile').onchange = () => { if ($('ioFile').files[0]) read($('ioFile').files[0]); };
-  $('ioAccount').onchange = preview; $('ioClear').onchange = preview;
+  $('ioAccount').onchange = preview;
   $('ioGo').onclick = run;
 
   return { csv, parseCSV, parseXLSX, parseDate, parseNumber, interpret, exportRows, save };

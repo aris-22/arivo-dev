@@ -46,7 +46,21 @@ const rp_ = n => (n < 0 ? '-' : '') + 'Rp' + String(Math.abs(Math.round(n))).rep
 const persen_ = (a, b) => b ? Math.round(a / b * 100) + '%' : '-';
 const banding_ = (a, b) => !b ? '-' : Math.round(Math.abs(a - b) / b * 100) === 0 ? 'sama' : (a > b ? 'naik ' : 'turun ') + Math.round(Math.abs(a - b) / b * 100) + '%';
 
+// Sama dengan Ledger.summaryTxs di aplikasi: mutasi tabungan bukan pemasukan/pengeluaran
+function ringkasTabungan_(tx, state) {
+  const low = s => String(s || '').trim().toLowerCase(), names = (state.goals || []).map(g => low(g.name));
+  const linked = (state.goals || []).map(g => ((state.accounts || []).find(a => a.id === g.account_id) || {}).name).filter(Boolean);
+  const save = (t, v) => Object.assign({}, t, { jenis: 'save', nominal: v });
+  return tx.map(t => {
+    if (t.jenis === 'transfer') { const d = (linked.indexOf(t.ke_akun) >= 0 ? 1 : 0) - (linked.indexOf(t.akun) >= 0 ? 1 : 0); return d ? save(t, d * t.nominal) : t; }
+    if (t.jenis === 'expense' && t.kategori === 'Emergency Fund' && linked.indexOf(t.akun) < 0) return save(t, t.nominal);
+    if (t.jenis === 'income' && names.indexOf(low(t.vendor)) >= 0) return save(t, -t.nominal);
+    return t;
+  });
+}
 function hitungLaporan_(tx, state, today, day) {
+  const asli = tx; // saldo tetap dihitung dari baris asli
+  tx = ringkasTabungan_(tx, state);
   const m = geser_(periode_(today, day), -1), { start, end } = rentang_(m, day), low = s => String(s).toLowerCase();
   const total = list => list.reduce((a, t) => a + t.nominal, 0), of = (type, month) => tx.filter(t => t.jenis === type && periode_(t.tanggal, day) === month);
   const cats = state.categories || [], grp = t => (cats.find(c => c.kind === t.jenis && low(c.name) === low(t.kategori)) || {}).grp || 'Others';
@@ -58,7 +72,7 @@ function hitungLaporan_(tx, state, today, day) {
   const lalu = sums(before, grp), groups = sums(spent, grp).map(g => Object.assign(g, { lalu: (lalu.find(x => x.nama === g.nama) || { v: 0 }).v, isi: sums(spent.filter(t => grp(t) === g.nama), t => t.kategori) }));
   const saldo = {}; (state.accounts || []).forEach(a => saldo[a.name] = a.opening || 0);
   const add = (name, v) => { if (name) saldo[name] = (saldo[name] || 0) + v; };
-  tx.forEach(t => {
+  asli.forEach(t => {
     if (t.jenis === 'income' || t.jenis === 'adjust') add(t.akun, t.nominal);
     else if (t.jenis === 'transfer') { add(t.akun, -t.nominal); add(t.ke_akun, t.nominal); } else add(t.akun, -t.nominal);
   });
@@ -85,7 +99,7 @@ function hitungLaporan_(tx, state, today, day) {
     vendors: sums(spent, t => t.vendor || t.kategori).slice(0, 15), akun: sums(spent, t => t.akun), sumber: sums(earned, t => t.kategori), besar: spent.slice().sort((a, b) => b.nominal - a.nominal).slice(0, 10),
     tren: [5, 4, 3, 2, 1, 0].map(n => { const x = geser_(m, -n); return { nama: judul_(x), masuk: total(of('income', x)), keluar: total(of('expense', x)) }; }),
     saldo: Object.keys(saldo).map(n => ({ nama: n, v: saldo[n] })).sort((a, b) => b.v - a.v),
-    semua: tx.filter(t => t.tanggal >= start && t.tanggal <= end).sort((a, b) => a.tanggal.localeCompare(b.tanggal)) };
+    semua: asli.filter(t => t.tanggal >= start && t.tanggal <= end).sort((a, b) => a.tanggal.localeCompare(b.tanggal)) };
 }
 
 // ---------- Tampilan ----------

@@ -101,26 +101,6 @@
     }
     return { ...db, transactions: txs };
   }
-  // Salinan Finku (data-finku.js) untuk pembanding; hanya dibaca, tidak disimpan.
-  function finku(db) {
-    const accounts = db.accounts.slice(), categories = db.categories.slice(), txs = [];
-    const accName = { B: 'BTN', G: 'GoPay', S: 'Sea Bank', C: 'Cash' };
-    const find = (list, test, make) => list.find(test) || (list.push(make), make);
-    for (const line of window.FINKU.trim().split('\n')) {
-      const date = `2026-${line.slice(0, 2)}-${line.slice(2, 4)}`;
-      for (const row of line.slice(5).split(';')) {
-        const p = row.split(' '), type = p[0][0] === '+' ? 'income' : 'expense', name = window.FINKU_CODES[p[0].replace('+', '')];
-        const amount = +p.pop(), a = accName[p[1]], vendor = p.slice(2).join(' ');
-        const acc = find(accounts, x => x.name === a, { id: 'fa' + a, name: a });
-        const cat = find(categories, x => x.name === name && x.kind === type, { id: 'fc' + name, name, kind: type, grp: 'Others' });
-        const put = name === 'Emergency Fund', take = type === 'income' && vendor === 'Dana Darurat';
-        txs.push(put || take
-          ? { id: 'f' + txs.length, date, type: 'save', goal_id: 'dana-darurat', account_id: acc.id, category_id: null, vendor: 'Dana Darurat', amount: put ? amount : -amount, note: '' }
-          : { id: 'f' + txs.length, date, type, account_id: acc.id, category_id: cat.id, vendor: vendor === '-' ? '' : vendor, amount, note: '' });
-      }
-    }
-    return { accounts, categories, transactions: txs };
-  }
   // Ikon per kategori; yang tidak terdaftar memakai ikon kelompoknya
   const ICONS = {
     'Food & Beverage': '🍚', 'Restaurant': '🍽️', 'Food delivery': '🛵', 'Coffee Shop': '☕', 'Fast Food': '🍔', 'Bakery & Cake Shop': '🥐', 'Jajan': '🍡', 'Alcoholic Beverages': '🍷',
@@ -183,5 +163,5 @@
     out.textContent = avg[top] ? `${names[top]} paling boros, rata-rata ${rp(Math.round(avg[top]))}` : 'Belum ada belanja rutin.';
   }
 
-  window.Charts = { movers, weekdays, icon, calendar, donut, cumulative, trend, sample, finku, short };
+  window.Charts = { movers, weekdays, icon, calendar, donut, cumulative, trend, sample, short };
 })();

@@ -4,8 +4,8 @@ window.TxPage = function (ctx) {
   const fmt = (d, o) => new Date(d + 'T00:00').toLocaleDateString('id-ID', o || { day: 'numeric', month: 'short', year: 'numeric' });
   const RANGES = [['period', 'Periode'], ['7', '7 hari'], ['30', '30 hari'], ['90', '3 bulan'], ['year', 'Tahun ini'], ['all', 'Semua'], ['custom', 'Pilih tanggal']];
   const TYPES = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Penyesuaian' };
-  const EMPTY = () => ({ q: '', type: '', account: '', category: '', tag: '', min: '', max: '', sort: 'new', range: 'period', shift: 0, from: '', to: '' });
-  const FIELDS = { q: 'search', type: 'searchType', account: 'fAccount', category: 'fCategory', tag: 'fTag', min: 'fMin', max: 'fMax', sort: 'fSort', from: 'fFrom', to: 'fTo' };
+  const EMPTY = () => ({ q: '', type: '', account: '', category: '', min: '', max: '', sort: 'new', range: 'period', shift: 0, from: '', to: '' });
+  const FIELDS = { q: 'search', type: 'searchType', account: 'fAccount', category: 'fCategory', min: 'fMin', max: 'fMax', sort: 'fSort', from: 'fFrom', to: 'fTo' };
   let f = EMPTY(), limit = 100, rows = [];
 
   function range() {
@@ -21,12 +21,13 @@ window.TxPage = function (ctx) {
 
   function filter() {
     const db = ctx.db(), r = range(), q = f.q.trim().toLowerCase(), min = amountOf(f.min), max = amountOf(f.max);
+    const kinds = new Map(Ledger.summaryTxs(db).map(t => [t.id, t.type]));
     const out = db.transactions.filter(t => {
       if (t.date < r.start || t.date > r.end) return false;
-      if (f.type && t.type !== f.type) return false;
+      // Filter pemasukan/pengeluaran mengikuti ringkasan: mutasi tabungan masuk ke filter Tabungan
+      if (f.type && !(f.type === 'transfer' ? t.type === 'transfer' : kinds.get(t.id) === f.type)) return false;
       if (f.account && t.account_id !== f.account && t.to_account_id !== f.account) return false;
       if (f.category && t.category_id !== f.category) return false;
-      if (f.tag && !(t.tags || []).includes(f.tag)) return false;
       if (min !== null && Math.abs(t.amount) < min) return false;
       if (max !== null && Math.abs(t.amount) > max) return false;
       if (!q) return true;
@@ -51,13 +52,12 @@ window.TxPage = function (ctx) {
     fill('fAccount', 'Semua akun', db.accounts.map(a => [a.id, a.name]));
     const used = new Set(db.transactions.map(t => t.category_id));
     fill('fCategory', 'Semua kategori', db.categories.filter(c => used.has(c.id)).sort((a, b) => a.name.localeCompare(b.name)).map(c => [c.id, `${c.name} (${c.kind === 'income' ? 'masuk' : 'keluar'})`]));
-    fill('fTag', 'Semua tag', [...new Set(db.transactions.flatMap(t => t.tags || []))].sort().map(t => [t, '#' + t]));
   }
 
   function chips() {
     const db = ctx.db();
     const list = [['type', f.type && TYPES[f.type]], ['account', f.account && nameOf(db.accounts, f.account)], ['category', f.category && nameOf(db.categories, f.category)],
-      ['tag', f.tag && '#' + f.tag], ['min', amountOf(f.min) !== null && '≥ ' + rp(amountOf(f.min))], ['max', amountOf(f.max) !== null && '≤ ' + rp(amountOf(f.max))]].filter(x => x[1]);
+      ['min', amountOf(f.min) !== null && '≥ ' + rp(amountOf(f.min))], ['max', amountOf(f.max) !== null && '≤ ' + rp(amountOf(f.max))]].filter(x => x[1]);
     $('activeChips').replaceChildren(...list.map(([key, text]) => {
       const b = el('button', 'on', text + ' ✕'); b.type = 'button'; b.onclick = () => { f[key] = ''; limit = 100; render(); }; return b;
     }));
@@ -78,7 +78,8 @@ window.TxPage = function (ctx) {
     $('txNext').disabled = f.shift >= 0;
     chips();
     rows = filter();
-    const total = type => rows.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0), income = total('income'), expense = total('expense');
+    const ids = new Set(rows.map(t => t.id)), summed = Ledger.summaryTxs(ctx.db()).filter(t => ids.has(t.id));
+    const total = type => summed.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0), income = total('income'), expense = total('expense');
     $('sumIn').textContent = rp(income); $('sumOut').textContent = rp(expense); $('sumNet').textContent = rp(income - expense);
     $('searchInfo').textContent = `${rows.length} transaksi`;
     $('txCsv').textContent = `⬇ Ekspor CSV (${rows.length})`; $('txCsv').disabled = !rows.length;

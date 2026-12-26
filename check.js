@@ -26,7 +26,10 @@ window.Check = function (ctx) {
         diff.className = !input.value.trim() ? 'mute' : v === null || d ? 'out' : 'in';
         diff.textContent = !input.value.trim() ? 'Kosongkan kalau tidak dicek.' : v === null ? 'Angka tidak valid.' : !d ? '✓ Cocok' : d < 0 ? `Kurang ${rp(-d)}. Mungkin ada pengeluaran yang belum dicatat.` : `Lebih ${rp(d)}. Mungkin ada pemasukan yang belum dicatat.`;
       };
-      card.append(head, input, diff); return { a, now, input, card };
+      const lost = el('label', 'check hide'), box = el('input'); box.type = 'checkbox';
+      lost.append(box, ' Catat selisihnya sebagai pengeluaran "Tidak tercatat"');
+      input.addEventListener('input', () => { const v = parse(input.value); lost.classList.toggle('hide', !(input.value.trim() && v !== null && v < now)); });
+      card.append(head, input, diff, lost); return { a, now, input, card, box };
     });
     $('checkList').replaceChildren(...fields.map(f => f.card));
   }
@@ -37,9 +40,17 @@ window.Check = function (ctx) {
     if (filled.some(f => parse(f.input.value) === null)) return void ($('checkMsg').textContent = 'Masih ada angka yang tidak valid.');
     // Saldo bisa berubah oleh sinkron selama layar ini terbuka
     const bal = Ledger.balances(ctx.db().accounts, ctx.db().transactions);
-    const rows = filled.map(f => ({ id: crypto.randomUUID(), date: ctx.today(), type: 'adjust', account_id: f.a.id, to_account_id: null, category_id: null, vendor: '', note: 'Cek saldo mingguan', amount: parse(f.input.value) - bal[f.a.id] })).filter(t => t.amount);
+    const rows = filled.map(f => ({ id: crypto.randomUUID(), date: ctx.today(), type: 'adjust', account_id: f.a.id, to_account_id: null, category_id: null, vendor: '', note: 'Cek saldo mingguan', amount: parse(f.input.value) - bal[f.a.id], lost: f.box.checked })).filter(t => t.amount);
     $('checkSave').disabled = true;
     try {
+      // Yang dicentang dan memang berkurang menjadi pengeluaran, supaya muncul di laporan
+      for (const t of rows) {
+        if (t.lost && t.amount < 0) {
+          const found = ctx.db().categories.find(c => c.kind === 'expense' && c.name === 'Tidak tercatat');
+          Object.assign(t, { type: 'expense', amount: -t.amount, vendor: 'Tidak tercatat', category_id: found ? found.id : await ctx.store().addCategory({ name: 'Tidak tercatat', kind: 'expense', grp: 'Others', sort: 999 }) });
+        }
+        delete t.lost;
+      }
       if (rows.length) await ctx.store().saveMany(rows);
       const before = last(); try { localStorage.setItem(KEY, ctx.today()); } catch (e) {}
       open(false); ctx.refresh();
