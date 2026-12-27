@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.5 (28 Des 2026)
+
+- Cek saldo mingguan: ada tombol "Lewati minggu ini", dan statusnya kini sama di semua perangkat yang tersinkron.
+
 ## 1.10.4 (28 Des 2026)
 
 - Anggaran: Tabungan 20% kini dikurangi belanja langsung dari akun target (misalnya Sea Bank), dengan rincian setoran dan belanjanya. Berlaku juga di tabel Anggaran pada PDF.

@@ -1,7 +1,14 @@
 // Cek saldo mingguan: isi saldo sebenarnya, selisihnya dicatat sebagai penyesuaian.
 window.Check = function (ctx) {
   const { $, el, rp } = ctx, KEY = 'bukukas-cek';
-  const last = () => { try { return localStorage.getItem(KEY) || ''; } catch (e) { return ''; } };
+  // { d: tanggal terakhir dicek, n: tanggal pengingat berikutnya }. Perangkat yang belum pernah menyinkronkan memakai catatan lamanya.
+  const state = () => {
+    const c = (ctx.db().settings || {}).cek;
+    if (c) return { d: c.d || '', n: c.n || '' };
+    let d = ''; try { d = localStorage.getItem(KEY) || ''; } catch (e) {}
+    return { d, n: d ? Ledger.addDays(d, 7) : '' };
+  };
+  const next = () => Ledger.addDays(ctx.today(), 7);
   const parse = text => { const s = text.trim(), neg = s.startsWith('-'), n = Ledger.parseAmount(neg ? s.slice(1) : s); return n === null ? null : neg ? -n : n; };
   let fields = [];
   // Akun yang bersaldo atau dipakai 60 hari terakhir
@@ -12,11 +19,14 @@ window.Check = function (ctx) {
   }
   function due() {
     const db = ctx.db(), first = db.transactions.some(t => !t.demo && t.date <= Ledger.addDays(ctx.today(), -7));
-    return first && (!last() || Ledger.daysBetween(last(), ctx.today()) >= 7);
+    return first && state().n <= ctx.today();
   }
+  const dayText = d => new Date(d + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long' });
   function draw() {
     $('checkMsg').textContent = ''; $('checkSave').textContent = 'Simpan'; $('checkSave').disabled = false;
-    $('checkLast').textContent = last() ? 'Terakhir dicek ' + new Date(last() + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'long' }) + '.' : 'Belum pernah dicek.';
+    const d = state().d;
+    $('checkLast').textContent = d ? 'Terakhir dicek ' + dayText(d) + '.' : 'Belum pernah dicek.';
+    $('checkSkip').classList.toggle('hide', !due());
     fields = active().map(({ a, now }) => {
       const card = el('div', 'card checkRow'), head = el('div', 'line'), who = el('div', 'who'), input = el('input'), diff = el('div', 'mute', 'Kosongkan kalau tidak dicek.');
       who.append(Brand.badge(a.name, true), el('span', '', a.name)); head.append(who, el('span', 'num', rp(now)));
@@ -52,10 +62,16 @@ window.Check = function (ctx) {
         delete t.lost;
       }
       if (rows.length) await ctx.store().saveMany(rows);
-      const before = last(); try { localStorage.setItem(KEY, ctx.today()); } catch (e) {}
+      const before = state(); await ctx.store().saveCheck({ d: ctx.today(), n: next() });
       open(false); ctx.refresh();
-      ctx.toast(rows.length ? `${rows.length} saldo disesuaikan` : 'Semua saldo cocok', rows.length ? async () => { await ctx.store().removeMany(rows.map(t => t.id)); try { before ? localStorage.setItem(KEY, before) : localStorage.removeItem(KEY); } catch (e) {} } : null);
+      ctx.toast(rows.length ? `${rows.length} saldo disesuaikan` : 'Semua saldo cocok', rows.length ? async () => { await ctx.store().removeMany(rows.map(t => t.id)); await ctx.store().saveCheck(before); } : null);
     } catch (e) { $('checkMsg').textContent = 'Gagal menyimpan: ' + e.message; $('checkSave').disabled = false; }
+  };
+  // Lewati: pengingat diam 7 hari, tanggal terakhir dicek tidak berubah
+  $('checkSkip').onclick = async () => {
+    const before = state();
+    try { await ctx.store().saveCheck({ d: before.d, n: next() }); open(false); ctx.refresh(); ctx.toast(`Dilewati. Pengingat muncul lagi ${dayText(next())}.`, () => ctx.store().saveCheck(before)); }
+    catch (e) { $('checkMsg').textContent = 'Gagal menyimpan: ' + e.message; }
   };
   $('checkBtn').onclick = () => open(true);
   $('checkClose').onclick = () => open(false);

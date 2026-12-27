@@ -36,6 +36,12 @@
   }
   // Tanggal gajian ikut tersinkron; yang terakhir diubah menang
   const newer = (a, b) => !a ? b : !b || a.t >= b.t ? a : b;
+  // Gajian dan cek saldo punya waktu ubah sendiri: mengganti yang satu tidak menimpa yang lain
+  const mergeSettings = (a, b) => {
+    if (!a || !b) return a || b;
+    const { cek: x, ...p } = a, { cek: y, ...q } = b, cek = newer(x, y);
+    return { ...((p.t || 0) >= (q.t || 0) ? p : q), ...(cek ? { cek } : {}) };
+  };
   const stateOf = db => ({ ...(db.settings ? { settings: db.settings } : {}), accounts: db.accounts, categories: db.categories, bills: db.bills || [], budgets: db.budgets || [], goals: db.goals || [], removed: db.removed || [], ...(db.assets ? { assets: db.assets } : {}), ...(db.logos && Object.keys(db.logos).length ? { logos: db.logos } : {}) });
   // Logo digabung per nama: yang paling baru menang (u kosong = dihapus), supaya logo perangkat lain tidak tertimpa
   function mergeLogos(a, b) {
@@ -131,7 +137,7 @@
     if (snap && theirs) ({ state, moved } = mergeState(snap.base, db, theirs, new Set(changed.flatMap(t => [t.account_id, t.to_account_id, t.category_id]))));
     else state = Object.assign({}, theirs || stateOf(db));
     state.logos = mergeLogos(theirLogos, db.logos);
-    const settings = newer(theirs && theirs.settings, db.settings);
+    const settings = mergeSettings(theirs && theirs.settings, db.settings);
     if (settings) state.settings = settings;
     const next = Object.assign({}, db, state);
     LISTS.forEach(k => { if (next[k]) next[k] = next[k].slice(); });

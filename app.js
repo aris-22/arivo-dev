@@ -17,7 +17,7 @@
   const cut = () => byPayday ? payday : 1;
   // Tanggal gajian disimpan bersama data supaya sama di semua perangkat dan di laporan email
   function usePayday() {
-    if (!db.settings && payday !== 30) db.settings = { payday, t: 1 };
+    if (!(db.settings && db.settings.payday) && payday !== 30) db.settings = { ...db.settings, payday, t: 1 };
     const next = db.settings && db.settings.payday; if (!next || next === payday) return false;
     payday = next; try { localStorage.setItem('bukukas-payday', payday); } catch (e) {}
     return true;
@@ -112,6 +112,7 @@
       if (!t.id) t.id = crypto.randomUUID();
       db.transactions = db.transactions.filter(x => x.id !== t.id).concat(t); this.persist();
     },
+    async saveCheck(cek) { db.settings = { ...db.settings, cek: { ...cek, t: Date.now() } }; this.persist(); }, // cek saldo mingguan, ikut tersinkron
     async saveMany(list) { db.transactions = db.transactions.concat(list); this.persist(); },
     async removeMany(ids) { const gone = new Set(ids); db.transactions = db.transactions.filter(x => !gone.has(x.id)); this.persist(); },
     async addAccount(a) { a.id = crypto.randomUUID(); db.accounts.push(a); this.persist(); },
@@ -770,7 +771,7 @@
   $('payday').onchange = () => {
     payday = Math.min(31, Math.max(1, Math.round(Number($('payday').value)) || 30));
     try { localStorage.setItem('bukukas-payday', payday); } catch (x) {}
-    const picked = payday; fresh(); payday = picked; db.settings = { payday, t: Date.now() }; store.persist();
+    const picked = payday; fresh(); payday = picked; db.settings = { ...db.settings, payday, t: Date.now() }; store.persist();
     try { localStorage.setItem('bukukas-payday', payday); } catch (x) {}
     $('rMonth').value = thisPeriod(); renderBills(); render();
   };
