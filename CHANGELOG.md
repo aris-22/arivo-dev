@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.2 (27 Des 2026)
+
+- History landscape: kartu Pemasukan, Pengeluaran, dan Selisih pindah ke kolom kiri dan tetap terlihat saat daftar digulir.
+
 ## 1.10.1 (27 Des 2026)
 
 - Panel atas (rentang waktu, filter, unduh, lonceng) kini menempel juga di landscape. Perkiraan akhir ikut menghitung tagihan yang belum dibayar. Tagihan di Bills dan Beranda sama di mode Kalender. Tanggal gajian ikut tersinkron dan dipakai laporan email. Target tabungan tidak putus saat akun bernama sama digabung. Tombol kecil diperbesar.
