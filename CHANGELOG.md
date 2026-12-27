@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.3 (27 Des 2026)
+
+- Data aman saat Arivo dibuka di dua tab. Ketukan pertama pada hasil pencarian langsung berfungsi. Impor screenshot membaca lebih banyak pola dan memberi tahu nominal yang tidak terbaca. Cadangan dan data yang rusak ditangani. Tanggal jauh ke depan minta konfirmasi. Rentang terbalik ditukar, angka panjang dikecilkan, tombol kembali pindah ke halaman sebelumnya, dan aksesibilitas diperbaiki.
+
 ## 1.10.2 (27 Des 2026)
 
 - History landscape: kartu Pemasukan, Pengeluaran, dan Selisih pindah ke kolom kiri dan tetap terlihat saat daftar digulir.

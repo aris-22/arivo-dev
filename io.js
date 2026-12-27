@@ -196,9 +196,26 @@ window.DataIO = function (ctx) {
       ctx.toast(`${list.length} transaksi diimpor`, () => store.removeMany(list.map(t => t.id)));
     } catch (e) { $('ioMsg').textContent = 'Gagal mengimpor: ' + e.message; $('ioGo').disabled = false; }
   }
+  // Catatan rusak di cadangan dilewati supaya tidak merusak hitungan
+  function tidy(data) {
+    const day = d => typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && parseDate(d) === d, num = v => typeof v === 'number' && Number.isFinite(v) && Math.round(v) !== 0;
+    const out = { ...data }, arr = k => Array.isArray(data[k]) ? data[k].filter(x => x && typeof x === 'object') : [];
+    out.accounts = arr('accounts').filter(a => a.id && a.name).map(a => ({ ...a, opening: Number(a.opening) || 0 }));
+    out.categories = arr('categories').filter(c => c.id && c.name && c.kind);
+    if (!out.accounts.length) throw new Error('Cadangan ini tidak memuat akun');
+    const acc = new Set(out.accounts.map(a => a.id)), cat = new Set(out.categories.map(c => c.id)), other = kind => (out.categories.find(c => c.kind === kind && /^(Others|Additional Income)$/.test(c.name)) || out.categories.find(c => c.kind === kind) || {}).id || null;
+    out.transactions = arr('transactions').filter(t => t.id && ['expense', 'income', 'transfer', 'adjust', 'save'].includes(t.type) && day(t.date) && num(t.amount) && acc.has(t.account_id) && (t.type !== 'transfer' || acc.has(t.to_account_id)))
+      .map(t => ({ ...t, amount: Math.round(t.amount), category_id: t.type !== 'expense' && t.type !== 'income' ? t.category_id || null : cat.has(t.category_id) ? t.category_id : other(t.type) }));
+    out.bills = arr('bills').filter(b => b.id && b.name && num(b.amount) && day(b.due));
+    out.budgets = arr('budgets').filter(b => b.id && b.scope && num(b.amount)); out.goals = arr('goals').filter(g => g.id && g.name);
+    const skipped = ['transactions', 'accounts', 'categories', 'bills', 'budgets', 'goals'].reduce((n, k) => n + (Array.isArray(data[k]) ? data[k].length - out[k].length : 0), 0);
+    return { data: out, skipped };
+  }
   function offerRestore(data) {
     if (!data || !['accounts', 'categories', 'transactions'].every(k => Array.isArray(data[k]))) throw new Error('Bukan cadangan Arivo');
     if (!ctx.local) throw new Error('Pemulihan cadangan hanya untuk mode demo');
+    const checked = tidy(data); data = checked.data;
+    if (checked.skipped) $('ioMsg').textContent = `${checked.skipped} catatan di cadangan ini rusak dan akan dilewati.`;
     $('ioRestore').classList.remove('hide'); $('ioRestore').textContent = `Ganti semua data dengan cadangan (${data.transactions.length} transaksi)`;
     $('ioRestore').onclick = () => {
       if (!$('ioRestore').dataset.sure) { $('ioRestore').dataset.sure = '1'; return void ($('ioRestore').textContent = 'Ketuk lagi: data sekarang akan diganti'); }

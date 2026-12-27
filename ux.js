@@ -5,14 +5,14 @@ window.UX = function (ctx) {
 
   // ---------- pesan singkat dengan tombol Urungkan
   let timer = 0;
-  function toast(text, undo) {
+  function toast(text, undo, ms) {
     const box = $('toast'); box.replaceChildren(el('span', '', text));
     if (undo) {
       const b = el('button', '', 'Urungkan'); b.type = 'button';
       b.onclick = async () => { box.classList.remove('on'); try { await undo(); ctx.refresh(); toast('Dibatalkan'); } catch (e) { toast('Gagal: ' + e.message); } };
       box.append(b);
     }
-    box.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => box.classList.remove('on'), undo ? 6000 : 2500);
+    box.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => box.classList.remove('on'), ms || (undo ? 6000 : 2500));
   }
   async function remove(t) {
     const copy = { ...t };
@@ -86,5 +86,15 @@ window.UX = function (ctx) {
   $('fab').onclick = () => ctx.show('add');
   fab();
 
-  return { toast, remove, swipe, count, fab };
+  // Angka panjang dikecilkan sampai muat di kotaknya
+  function fitNums() {
+    document.querySelectorAll('#homeAssets .stat .num,.trio .num').forEach(n => {
+      if (!n.offsetParent) return;
+      n.style.fontSize = ''; n.style.whiteSpace = 'nowrap'; n.style.maxWidth = '100%';
+      const box = n.parentElement, css = getComputedStyle(box), room = box.clientWidth - parseFloat(css.paddingLeft) - parseFloat(css.paddingRight), r = document.createRange(); r.selectNodeContents(n);
+      const w = r.getBoundingClientRect().width; if (w > room && room > 0) n.style.fontSize = Math.max(9, Math.floor(parseFloat(getComputedStyle(n).fontSize) * room / w * 10) / 10) + 'px';
+    });
+  }
+  addEventListener('resize', fitNums); window.fitNums = fitNums;
+  return { fitNums, toast, remove, swipe, count, fab };
 };

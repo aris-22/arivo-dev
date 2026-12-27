@@ -36,7 +36,7 @@ window.Importer = function (ctx) {
   async function read(files) {
     $('shotBtn').disabled = true;
     try {
-      const w = await engine(), groups = [], cards = [];
+      const w = await engine(), groups = [], cards = []; let missed = 0;
       for (let i = 0; i < files.length; i++) {
         say(`Membaca screenshot ${i + 1} dari ${files.length}…`);
         const canvas = await prepare(files[i]);
@@ -44,12 +44,17 @@ window.Importer = function (ctx) {
         const words = (data.blocks || []).flatMap(b => b.paragraphs).flatMap(p => p.lines).flatMap(l => l.words).map(x => ({ text: x.text, ...x.bbox }));
         words.width = canvas.width;
         if (Livin.matches(words)) cards.push(Livin.history(words, canvas.width));
-        else { const rows = GoPay.history(words, canvas.width); groups.push(rows.length ? rows : Generic.history(words)); }
+        else {
+          // Pola GoPay dipakai kecuali pembaca umum menemukan jauh lebih banyak transaksi
+          const go = GoPay.history(words, canvas.width), any = Generic.history(words), rows = any.length > go.length * 2 ? any : go, left = rows.map(r => r.amount);
+          Generic.amounts(words).forEach(a => { const at = left.indexOf(a); if (at >= 0) left.splice(at, 1); else missed++; });
+          groups.push(rows);
+        }
       }
       if (cards.length) await ctx.ensureCard();
       const db = ctx.db(), known = { accounts: db.accounts, categories: db.categories, transactions: db.transactions, past: ctx.history(), methods: load(METHODS, {}), aliases: load(ALIASES, {}) };
       list = [...(groups.length ? GoPay.drafts(GoPay.merge(groups), known) : []), ...(cards.length ? Livin.drafts(Livin.merge(cards), known) : [])];
-      say(list.length ? `${list.length} draf terbaca. Cek dulu, lalu simpan.` : 'Tidak ada transaksi terbaca. Pakai screenshot halaman Riwayat yang utuh.');
+      say(list.length ? `${list.length} draf terbaca. Cek dulu, lalu simpan.${missed ? ` ${missed} nominal lain di gambar tidak dijadikan draf, bandingkan dengan screenshot-nya.` : ''}` : 'Tidak ada transaksi terbaca. Pakai screenshot halaman Riwayat yang utuh.');
       keep(KEY, list); render(); show(list.length > 0);
     } catch (e) { console.error(e); say('Gagal membaca: ' + (e && e.message || e)); }
     finally { $('shotBtn').disabled = false; $('shots').value = ''; }
@@ -118,7 +123,11 @@ window.Importer = function (ctx) {
     list = []; keep(KEY, list); say(''); render();
   };
   $('draftSave').onclick = async () => {
+    ctx.store().fresh();
+    const used = new Set(ctx.db().transactions.flatMap(t => String(t.source || '').split(' ')).filter(Boolean)), twice = x => x.server && String(x.source).split(' ').some(s => used.has(s));
+    list = list.filter(x => !twice(x)); // sudah disimpan dari tab atau perangkat lain
     const chosen = list.filter(x => x.on);
+    if (!chosen.length) { keep(KEY, list); say('Draf ini sudah tersimpan.'); return render(); }
     const db = ctx.db(), has = (l, id) => l.some(r => r.id === id);
     if (chosen.some(x => !has(db.accounts, x.account_id) || (x.type === 'transfer' ? !has(db.accounts, x.to_account_id) : !has(db.categories, x.category_id)))) return say('Ada akun atau kategori yang sudah dihapus. Pilih ulang.');
     if (chosen.some(x => !x.date || (x.type === 'transfer' && x.account_id === x.to_account_id))) return say('Lengkapi tanggal, dan akun transfer harus berbeda.');
@@ -138,6 +147,8 @@ window.Importer = function (ctx) {
   };
   render();
   return {
+    // Tab lain bisa sudah menyimpan atau membuang draf yang sama
+    reload() { const now = load(KEY, []); if ($('draftSheet').classList.contains('hide') && JSON.stringify(now) !== JSON.stringify(list)) { list = now; render(); } },
     // Draf dari server (email bank); daftar server menggantikan draf server yang lama
     add(drafts) {
       const db = ctx.db(), taken = new Set();

@@ -11,7 +11,10 @@ window.TxPage = function (ctx) {
   function range() {
     const now = ctx.today();
     if (f.range === 'period') return Ledger.periodRange(Ledger.shiftMonth(Ledger.periodOf(now, ctx.cut()), f.shift), ctx.cut());
-    if (f.range === 'custom') return { start: f.from || '0000-01-01', end: f.to || '9999-12-31' };
+    if (f.range === 'custom') { // tanggal terbalik ditukar, sama seperti di Reports
+      const [from, to] = f.from && f.to && f.from > f.to ? [f.to, f.from] : [f.from, f.to];
+      return { start: from || '0000-01-01', end: to || '9999-12-31' };
+    }
     if (f.range === 'all') return { start: '0000-01-01', end: '9999-12-31' };
     if (f.range === 'year') return { start: now.slice(0, 4) + '-01-01', end: now };
     return { start: Ledger.addDays(now, 1 - Number(f.range)), end: now };
@@ -84,7 +87,7 @@ window.TxPage = function (ctx) {
     rows = filter();
     const ids = new Set(rows.map(t => t.id)), summed = Ledger.summaryTxs(ctx.db()).filter(t => ids.has(t.id));
     const total = type => summed.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0), income = total('income'), expense = total('expense');
-    $('sumIn').textContent = rp(income); $('sumOut').textContent = rp(expense); $('sumNet').textContent = rp(income - expense);
+    $('sumIn').textContent = rp(income); $('sumOut').textContent = rp(expense); $('sumNet').textContent = rp(income - expense); if (window.fitNums) window.fitNums();
     $('searchInfo').textContent = `${rows.length} transaksi`;
     // Rekap talangan kantor: yang menunggu dan yang sudah diganti, dengan tombol tandai sekaligus
     const recap = $('claimRecap'), claimOn = f.type === 'claim';
@@ -157,13 +160,13 @@ window.TxPage = function (ctx) {
   function pickCat(id) { f.category = id; catInput.value = nameOf(ctx.db().categories, id); catInput.blur(); limit = 100; render(); }
   catInput.oninput = () => { f.category = ''; limit = 100; render(); };
   catInput.onblur = () => {
-    const typed = catInput.value.trim().toLowerCase();
+    const typed = catInput.value.trim().toLowerCase(), was = f.category, shown = catInput.value;
     const hit = usedCats().find(c => c.name.toLowerCase() === typed);
     if (hit) f.category = hit.id; else if (!typed) f.category = ''; else if (!f.category) catInput.value = '';
     catInput.value = nameOf(ctx.db().categories, f.category);
-    render();
+    if (f.category !== was || catInput.value !== shown) render(); else catSuggest();
   };
-  for (const [key, id] of Object.entries(FIELDS)) $(id).oninput = $(id).onchange = () => { f[key] = $(id).value; limit = 100; render(); };
+  for (const [key, id] of Object.entries(FIELDS)) $(id).oninput = $(id).onchange = () => { if (f[key] === $(id).value) return; f[key] = $(id).value; limit = 100; render(); }; // tanpa perubahan tidak digambar ulang, supaya ketukan pertama tidak hilang
   $('txPrev').onclick = () => { f.shift--; limit = 100; render(); };
   $('txNext').onclick = () => { if (f.shift < 0) { f.shift++; limit = 100; render(); } };
   $('filterBtn').onclick = () => { const open = $('filterBox').classList.toggle('hide'); $('filterBtn').setAttribute('aria-expanded', !open); };

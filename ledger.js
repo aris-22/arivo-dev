@@ -65,7 +65,8 @@
   function parseAmount(s) {
     const clean = String(s).trim().replace(/^rp\s*/i, '');
     if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(clean)) return null;
-    return Number(clean.replace(/\./g, ''));
+    const n = Number(clean.replace(/\./g, ''));
+    return n > 999999999999 ? null : n; // di atas 999 miliar pasti salah ketik
   }
   // Terkumpul untuk sebuah target: saldo akun yang diikuti, atau saldo awal ditambah setorannya
   const goalSaved = (g, accounts, txs) => g.account_id && accounts.some(a => a.id === g.account_id)

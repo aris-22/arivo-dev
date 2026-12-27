@@ -51,6 +51,7 @@
     });
     return rows;
   }
-  const api = { history, lines, dateOf };
+  const amounts = words => lines(words).flatMap(l => { const m = [...l.text.matchAll(AMOUNT)].pop(); return m ? [Number(m[2].replace(/[.,]/g, ''))] : []; }).filter(Boolean);
+  const api = { history, amounts, lines, dateOf };
   if (typeof module !== 'undefined') module.exports = api; else root.Generic = api;
 })(this);

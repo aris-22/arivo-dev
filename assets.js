@@ -137,7 +137,7 @@ window.Assets = function (ctx) {
     if (!name) return void ($('assetMsg').textContent = 'Isi nama atau kode aset.');
     if (!qty) return void ($('assetMsg').textContent = 'Jumlah tidak valid. Contoh: 10 atau 0,005');
     if (!buy || !price) return void ($('assetMsg').textContent = 'Harga tidak valid. Contoh: 9.200 atau 1523,45');
-    const db = ctx.db(); db.assets = db.assets || [];
+    ctx.store().fresh(); const db = ctx.db(); db.assets = db.assets || [];
     // Tanggal harga hanya berubah bila harganya diubah
     const updated = editing && editing.price === price ? editing.updated : ctx.today();
     const auto = !!Prices.HINT[$('assetType').value] && $('assetAuto').checked;

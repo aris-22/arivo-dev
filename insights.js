@@ -33,7 +33,7 @@ window.Insights = function (ctx) {
     const hl = stack(left), hr = stack(right), H = Math.max(hl, hr, 240);
     [[left, hl], [right, hr]].forEach(([list, h]) => list.forEach(r => { r.y += (H - h) / 2; }));
     const xl = 100, xr = W - 122, xm = (xl + xr) / 2 - 4, top0 = (H - 230) / 2;
-    const s = node('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'img', 'aria-label': 'Arus kas: ' + left.concat(right).map(r => `${r.name} ${rp(r.v)}`).join(', ') });
+    const s = node('svg', { viewBox: `0 0 ${W} ${H}`, width: '100%', role: 'group', 'aria-label': 'Arus kas: ' + left.concat(right).map(r => `${r.name} ${rp(r.v)}`).join(', ') });
     const note = el('div', 'flowName mute', 'Ketuk kategori untuk nama lengkapnya.');
     note.setAttribute('role', 'status');
     // Satu grup per kategori: batang, label, dan area ketuk

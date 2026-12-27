@@ -48,4 +48,28 @@ window.Shell = function (ctx) {
   $('chooserClose').onclick = () => open(false);
   $('chooser').onclick = ev => { if (ev.target === $('chooser')) open(false); };
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') open(false); });
+
+  // ---------- lembar: fokus pindah ke dalam, tetap di dalam, lalu kembali ke tombol asalnya
+  const sheets = [...document.querySelectorAll('.sheet')], from = new Map(), shown = s => !s.classList.contains('hide');
+  sheets.forEach(s => {
+    const panel = s.firstElementChild; let was = shown(s); panel.tabIndex = -1;
+    new MutationObserver(() => {
+      const now = shown(s); if (now === was) return; was = now;
+      if (now) { from.set(s, document.activeElement); if (!s.contains(document.activeElement)) panel.focus({ preventScroll: true }); return; }
+      const f = from.get(s), a = document.activeElement;
+      if (f && f.isConnected && f.offsetParent && (!a || a === document.body || s.contains(a))) f.focus({ preventScroll: true });
+    }).observe(s, { attributes: true, attributeFilter: ['class'] });
+  });
+  const topSheet = () => sheets.filter(shown).pop();
+  const closeTop = () => { const s = topSheet(); if (!s) return false; const b = s.querySelector('[data-close],[id$="Close"]'); if (b) b.click(); return !!b; };
+  document.addEventListener('keydown', ev => {
+    const s = topSheet(); if (!s) return;
+    if (ev.key === 'Escape' && s.id === 'syncSheet') return void closeTop();
+    if (ev.key !== 'Tab') return;
+    const list = [...s.querySelectorAll('button,input,select,a[href],summary,[tabindex="0"]')].filter(e => !e.disabled && e.offsetParent);
+    if (!list.length) return;
+    const a = document.activeElement, first = list[0], last = list[list.length - 1];
+    if (ev.shiftKey ? a === first || !list.includes(a) : a === last) { ev.preventDefault(); (ev.shiftKey ? last : first).focus(); }
+  });
+  window.closeTopSheet = closeTop;
 };
