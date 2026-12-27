@@ -143,9 +143,9 @@ window.Report = function (ctx) {
     table(['Akun', 'Saldo'], [...db.accounts].sort((a, b) => bal[b.id] - bal[a.id]).map(a => [a.name, rp(bal[a.id])]).concat([['Total', rp(totalBal)]]), [120, 62], [1]);
 
     const bm = custom ? trendM : m; // anggaran berlaku per periode: rentang bebas memakai periode terakhirnya
-    section('Anggaran', 'Batas belanja per periode yang Anda tetapkan dan pemakaiannya pada periode terakhir di laporan. Sisa minus berarti melewati batas.');
+    section('Anggaran', 'Batas belanja per periode yang Anda tetapkan dan pemakaiannya pada periode terakhir di laporan. Sisa minus berarti melewati batas. Tabungan: setoran dikurangi belanja dari akun target.');
     const used = b => {
-      if (b.scope === 'bucket' && b.name === 'Tabungan') return Math.max(0, sum(Ledger.summaryTxs(db).filter(t => Ledger.periodOf(t.date, cut) === bm && (t.type === 'save' || (t.type === 'expense' && Ledger.bucketOf(own(t.category_id)) === 'Tabungan')))));
+      if (b.scope === 'bucket' && b.name === 'Tabungan') return Ledger.netSaving(db, t => Ledger.periodOf(t.date, cut) === bm).net;
       return sum(Ledger.summaryTxs(db).filter(t => t.type === 'expense' && Ledger.periodOf(t.date, cut) === bm && (b.scope === 'total' || (b.scope === 'bucket' ? Ledger.bucketOf(own(t.category_id)) === b.name : b.scope === 'group' ? own(t.category_id).grp === b.name : own(t.category_id).name === b.name))));
     };
     table(['Anggaran', 'Batas', 'Terpakai', 'Sisa'], db.budgets.map(b => { const u = used(b); return [b.scope === 'total' ? 'Total pengeluaran' : b.name, rp(b.amount), rp(u), rp(b.amount - u)]; }), [56, 42, 42, 42], [1, 2, 3]);

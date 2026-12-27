@@ -13,9 +13,8 @@ window.Plan = function (ctx) {
   const periodTx = date => { const p = Ledger.periodOf(date, ctx.cut()); return Ledger.summaryTxs(db()).filter(t => t.type === 'expense' && Ledger.periodOf(t.date, ctx.cut()) === p); };
   const matches = (b, t) => b.scope === 'total' || (b.scope === 'bucket' ? Ledger.bucketOf(cat(t.category_id)) === b.name : (b.scope === 'group' ? cat(t.category_id).grp === b.name : cat(t.category_id).name === b.name));
   const isSaving = b => b.scope === 'bucket' && b.name === 'Tabungan';
-  const used = (b, date, skip) => periodTx(date).filter(t => t.id !== skip && matches(b, t)).reduce((x, t) => x + t.amount, 0)
-    // Setoran ke target juga terhitung menabung
-    + (isSaving(b) ? Ledger.summaryTxs(db()).filter(t => t.type === 'save' && Ledger.periodOf(t.date, ctx.cut()) === Ledger.periodOf(date, ctx.cut())).reduce((x, t) => x + t.amount, 0) : 0);
+  const saving = date => { const p = Ledger.periodOf(date, ctx.cut()); return Ledger.netSaving(db(), t => Ledger.periodOf(t.date, ctx.cut()) === p); };
+  const used = (b, date, skip) => isSaving(b) ? saving(date).net : periodTx(date).filter(t => t.id !== skip && matches(b, t)).reduce((x, t) => x + t.amount, 0);
   const label = b => b.scope === 'total' ? 'Total pengeluaran' : b.name;
   const status = r => r > 1 ? ['⛔ Lewat anggaran', 'var(--bad)'] : r >= .8 ? ['⚠️ Hampir habis', '#eda100'] : ['✅ Aman', 'var(--acc)'];
 
@@ -27,11 +26,8 @@ window.Plan = function (ctx) {
     const sum = scope => db().budgets.filter(b => b.scope === scope).reduce((x, b) => x + b.amount, 0);
     const given = sum('bucket') || sum('total') || sum('group') || sum('category'), left = income - given;
     const names = ['Kebutuhan', 'Keinginan', 'Tabungan'], colors = ['var(--c1)', 'var(--c2)', 'var(--c3)'], use = [0, 0, 0];
-    of(m).forEach(t => {
-      if (t.type === 'expense') use[names.indexOf(Ledger.bucketOf(cat(t.category_id)))] += t.amount;
-      if (t.type === 'save') use[2] += t.amount;
-    });
-    use[2] = Math.max(0, use[2]);
+    of(m).forEach(t => { if (t.type === 'expense') use[names.indexOf(Ledger.bucketOf(cat(t.category_id)))] += t.amount; });
+    use[2] = saving(now).net;
     const strip = values => {
       const bar = el('div', 'alloc'), total = Math.max(income, values.reduce((x, v) => x + Math.max(v, 0), 0)) || 1;
       values.forEach((v, i) => { const s = el('i'); s.style.width = Math.max(v, 0) / total * 100 + '%'; s.style.background = colors[i]; bar.append(s); }); return bar;
@@ -53,9 +49,11 @@ window.Plan = function (ctx) {
     $('budgetRange').textContent = `Periode ${dmy(start)} – ${dmy(end)}`;
     renderAllocation(now);
     $('budgetList').replaceChildren(...(rows.length ? rows.map(b => {
-      const u = used(b, now), r = u / b.amount, [text, color] = isSaving(b) ? (r >= 1 ? ['✅ Target tercapai', 'var(--acc)'] : ['🎯 Belum tercapai', 'var(--c3)']) : status(r), card = el('div', 'card budget' + (b.scope === 'total' ? ' total' : ''));
+      const u = used(b, now), r = u / b.amount, [text, color] = isSaving(b) ? (r >= 1 ? ['✅ Target tercapai', 'var(--acc)'] : u < 0 ? ['⚠️ Tabungan terpakai melebihi setoran', '#eda100'] : ['🎯 Belum tercapai', 'var(--c3)']) : status(r), card = el('div', 'card budget' + (b.scope === 'total' ? ' total' : ''));
       const head = el('div', 'line'); head.append(el('div', '', `${b.scope === 'total' ? '💰' : b.scope === 'bucket' ? { Kebutuhan: '🏠', Keinginan: '🎈', Tabungan: '🎯' }[b.name] : Charts.icon(b.name, b.name)} ${label(b)}`), el('div', 'num', `${Math.round(r * 100)}%`));
-      card.append(head, el('div', b.scope === 'total' ? 'hero' : 'big', rp(isSaving(b) ? u : b.amount - u)), el('div', 'mute', isSaving(b) ? `sudah ditabung dari target ${rp(b.amount)}` : `${b.amount >= u ? 'sisa' : 'lewat'} · terpakai ${rp(u)} dari ${rp(b.amount)}`), bar(r, color));
+      card.append(head, el('div', b.scope === 'total' ? 'hero' : 'big', rp(isSaving(b) ? u : b.amount - u)), el('div', 'mute', isSaving(b) ? `tabungan bersih dari target ${rp(b.amount)}` : `${b.amount >= u ? 'sisa' : 'lewat'} · terpakai ${rp(u)} dari ${rp(b.amount)}`), bar(r, color));
+      const kept = isSaving(b) && saving(now);
+      if (kept && kept.spent) card.append(el('div', 'mute', `Disetor ${rp(kept.put)} · dibelanjakan dari akun target ${rp(kept.spent)}`));
       const foot = el('div', 'line'); foot.append(el('div', 'mute', text + (!isSaving(b) && b.amount > u ? ` · ${rp(Math.floor((b.amount - u) / left / 1000) * 1000)}/hari` : '')),
         twoTap('Hapus', async () => { await ctx.store().removeRow('budgets', b.id); renderBudgets(); hint(); }));
       card.append(foot);

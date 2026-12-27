@@ -127,6 +127,19 @@
   const WANT_NAMES = ['Jajan', 'Coffee Shop', 'Restaurant', 'Fast Food', 'Food delivery', 'Alcoholic Beverages', 'Bakery & Cake Shop'];
   const bucketOf = c => c.name === 'Emergency Fund' || c.grp === 'Investment' ? 'Tabungan' : WANT_GROUPS.includes(c.grp) || WANT_NAMES.includes(c.name) ? 'Keinginan' : 'Kebutuhan';
 
+  // Tabungan bersih untuk anggaran: setoran (transfer ke akun target dikurangi yang keluar, dan kategori Tabungan)
+  // dikurangi belanja langsung dari akun target. Talangan kantor tidak ikut.
+  function netSaving(db, inside) {
+    const linked = new Set((db.goals || []).map(g => g.account_id).filter(Boolean)), sum = { put: 0, spent: 0 };
+    summaryTxs(db).filter(inside).forEach(t => {
+      if (t.type === 'save') sum.put += t.amount;
+      if (t.type !== 'expense') return;
+      if (bucketOf(db.categories.find(c => c.id === t.category_id) || {}) === 'Tabungan') sum.put += t.amount;
+      if (linked.has(t.account_id)) sum.spent += t.amount;
+    });
+    return { ...sum, net: sum.put - sum.spent };
+  }
+
   // Pengeluaran yang berulang kira-kira sebulan sekali dengan nominal mirip
   function recurring(transactions, categories, today, bills, skip) {
     const groups = new Map(), taken = bills.map(b => b.name.toLowerCase());
@@ -160,6 +173,6 @@
 
   // Akun yang dipakai target Dana Darurat (null bila belum ditautkan)
   function fundAccountId(goals) { const g = (goals || []).find(x => /dana darurat/i.test(String(x.name))); return g && g.account_id || null; }
-  const api = { fundAccountId, summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

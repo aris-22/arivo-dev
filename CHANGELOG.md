@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.4 (28 Des 2026)
+
+- Anggaran: Tabungan 20% kini dikurangi belanja langsung dari akun target (misalnya Sea Bank), dengan rincian setoran dan belanjanya. Berlaku juga di tabel Anggaran pada PDF.
+
 ## 1.10.3 (27 Des 2026)
 
 - Data aman saat Arivo dibuka di dua tab. Ketukan pertama pada hasil pencarian langsung berfungsi. Impor screenshot membaca lebih banyak pola dan memberi tahu nominal yang tidak terbaca. Cadangan dan data yang rusak ditangani. Tanggal jauh ke depan minta konfirmasi. Rentang terbalik ditukar, angka panjang dikecilkan, tombol kembali pindah ke halaman sebelumnya, dan aksesibilitas diperbaiki.
