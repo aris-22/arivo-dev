@@ -106,6 +106,14 @@
   }
   // Bagian patungan yang belum dibayar teman memakai mekanisme yang sama, ditambah tag 'teman'
   const friendPending = txs => pendingClaims(txs).filter(t => hasTag(t, 'teman')), officePending = txs => pendingClaims(txs).filter(t => !hasTag(t, 'teman'));
+  // Pembayaran teman yang ikut dihapus bersama bagiannya, kecuali masih dipakai bagian lain yang tidak dihapus
+  function friendPayments(txs, ids) {
+    const links = t => t.type === 'expense' && hasTag(t, 'teman') ? t.tags.filter(x => x.startsWith('cair:')).map(x => x.slice(5)) : [];
+    const paid = new Set(txs.filter(t => ids.has(t.id)).flatMap(links)), still = new Set(txs.filter(t => !ids.has(t.id)).flatMap(links));
+    return txs.filter(t => paid.has(t.id) && !still.has(t.id) && !ids.has(t.id) && t.type === 'income' && hasTag(t, 'teman'));
+  }
+  // Teman yang mungkin membayar lewat uang masuk ini: nominalnya sama dan patungannya tidak lebih baru dari 3 hari sesudahnya
+  const friendMatches = (txs, { date, amount }) => friendPending(txs).filter(t => t.amount === amount && !!date && daysBetween(date, t.date) <= 3).sort((a, b) => a.date.localeCompare(b.date));
   // Bagian rata untuk tiap teman, dibulatkan ke atas ke ribuan; selisihnya mengurangi jatah sendiri
   function evenShare(total, friends) {
     if (!total || !friends) return 0;
@@ -208,6 +216,6 @@
   function splitTwins(txs, { date, account, total, mine }) {
     return txs.filter(t => t.type === 'expense' && !t.demo && t.date === date && t.account_id === account && !hasTag(t, 'teman') && (t.amount === total || (mine > 0 && t.amount === mine) || hasTag(t, 'mutasi:-' + total)));
   }
-  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, friendPayments, friendMatches, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

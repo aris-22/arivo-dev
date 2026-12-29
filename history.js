@@ -6,7 +6,7 @@ window.TxPage = function (ctx) {
   const TYPES = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Penyesuaian', claim: 'Talangan kantor dan teman' };
   const EMPTY = () => ({ q: '', type: '', account: '', category: '', min: '', max: '', sort: 'new', range: 'period', shift: 0, from: '', to: '' });
   const FIELDS = { q: 'search', type: 'searchType', account: 'fAccount', min: 'fMin', max: 'fMax', sort: 'fSort', from: 'fFrom', to: 'fTo' };
-  let f = EMPTY(), limit = 100, rows = [];
+  let f = EMPTY(), limit = 100, rows = [], pick = null; // pick: id yang dipilih, null bila bukan mode pilih
 
   function range() {
     const now = ctx.today();
@@ -67,6 +67,26 @@ window.TxPage = function (ctx) {
     $('filterBtn').classList.toggle('due', list.length > 0);
   }
 
+  // ---------- pilih banyak untuk dihapus bersamaan (hanya baris yang sedang tampil)
+  const visible = () => rows.slice(0, limit);
+  function pickBar() {
+    const on = !!pick, n = on ? pick.size : 0, all = on && n > 0 && n === visible().length;
+    document.body.classList.toggle('picking', on); $('pickBar').classList.toggle('hide', !on); $('swipeHint').classList.toggle('hide', on);
+    $('pickBtn').textContent = on ? 'Selesai' : 'Pilih'; $('pickBtn').classList.toggle('hide', !on && !rows.length);
+    if (!on) return;
+    $('pickCount').textContent = `${n} dipilih`; $('pickDel').textContent = n ? `Hapus (${n})` : 'Hapus'; $('pickDel').disabled = !n;
+    $('pickAll').textContent = all ? 'Batal pilih semua' : `Pilih semua (${visible().length})`; $('pickAll').disabled = !rows.length;
+  }
+  function stopPick() { if (!pick) return; pick = null; pickBar(); }
+  const togglePick = id => { pick.has(id) ? pick.delete(id) : pick.add(id); pickBar(); };
+  $('pickBtn').onclick = () => { pick = pick ? null : new Set(); render(); };
+  $('pickDone').onclick = () => { pick = null; render(); };
+  $('pickAll').onclick = () => { const seen = visible(); pick = new Set(pick.size === seen.length ? [] : seen.map(t => t.id)); render(); };
+  $('pickDel').onclick = async () => {
+    const chosen = rows.filter(t => pick && pick.has(t.id)); if (!chosen.length) return;
+    try { if (await ctx.remove(chosen)) { pick = null; render(); } } catch (e) { $('searchInfo').textContent = 'Gagal menghapus: ' + e.message; }
+  };
+
   function render() {
     options();
     const db = ctx.db();
@@ -119,7 +139,10 @@ window.TxPage = function (ctx) {
       head.replaceChildren(title, trio);
     }
 
-    const shown = rows.slice(0, limit), byDay = f.sort === 'new' || f.sort === 'old', nodes = [];
+    // Yang tidak tampil lagi karena filter tidak ikut terpilih
+    if (pick) { const seen = new Set(visible().map(t => t.id)); pick = new Set([...pick].filter(id => seen.has(id))); }
+    pickBar();
+    const shown = visible(), byDay = f.sort === 'new' || f.sort === 'old', nodes = [];
     let day = '';
     shown.forEach(t => {
       if (byDay && t.date !== day) {
@@ -128,7 +151,7 @@ window.TxPage = function (ctx) {
         const line = el('div', 'dayHead'); line.append(el('span', '', fmt(day, { weekday: 'long', day: 'numeric', month: 'short', year: 'numeric' })), el('span', 'num', net ? (net > 0 ? '+' : '') + rp(net) : ''));
         nodes.push(line);
       }
-      nodes.push(ctx.row(t, { date: !byDay }));
+      nodes.push(ctx.row(t, { date: !byDay, pick, toggle: togglePick }));
     });
     if (rows.length > limit) { const more = el('button', '', `Tampilkan ${Math.min(100, rows.length - limit)} lagi`); more.type = 'button'; more.onclick = () => { limit += 100; render(); }; nodes.push(more); }
     $('list').replaceChildren(...(nodes.length ? nodes : [el('p', 'mute', 'Tidak ada transaksi yang cocok.')]));
@@ -172,5 +195,5 @@ window.TxPage = function (ctx) {
   $('filterBtn').onclick = () => { const open = $('filterBox').classList.toggle('hide'); $('filterBtn').setAttribute('aria-expanded', !open); };
   $('fReset').onclick = () => { f = EMPTY(); limit = 100; render(); };
   $('txCsv').onclick = () => ctx.exportCsv(rows);
-  return { render, open: preset => { f = Object.assign(EMPTY(), preset); limit = 100; $('filterBox').classList.add('hide'); } };
+  return { render, stopPick, open: preset => { pick = null; f = Object.assign(EMPTY(), preset); limit = 100; $('filterBox').classList.add('hide'); } };
 };

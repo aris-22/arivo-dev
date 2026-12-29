@@ -14,10 +14,39 @@ window.UX = function (ctx) {
     }
     box.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => box.classList.remove('on'), ms || (undo ? 6000 : 2500));
   }
-  async function remove(t) {
-    const copy = { ...t };
-    await ctx.store().remove(t.id); ctx.refresh();
-    toast('Transaksi dihapus', () => ctx.store().save(copy));
+  // ---------- hapus satu atau banyak transaksi, selalu dengan konfirmasi
+  let answer = null;
+  const reply = yes => { $('delSheet').classList.add('hide'); if (answer) answer(yes); answer = null; };
+  $('delGo').onclick = () => reply(true);
+  $('delClose').onclick = () => reply(false);
+  $('delSheet').onclick = ev => { if (ev.target === $('delSheet')) reply(false); };
+  document.addEventListener('keydown', ev => { if (ev.key === 'Escape' && !$('delSheet').classList.contains('hide')) { ev.stopImmediatePropagation(); reply(false); } }, true);
+  // Mengembalikan true bila jadi dihapus
+  async function remove(list) {
+    if (answer) reply(false);
+    ctx.store().fresh();
+    const db = ctx.db(), ids = new Set(list.map(t => t.id)), chosen = db.transactions.filter(t => ids.has(t.id));
+    if (!chosen.length) { toast('Transaksi ini sudah tidak ada'); ctx.refresh(); return true; }
+    const extra = Ledger.friendPayments(db.transactions, ids), all = chosen.concat(extra), n = chosen.length;
+    // Sinkron menolak bila lebih dari setengah data hilang sekaligus
+    if (all.length > 20 && all.length > db.transactions.filter(t => !t.demo).length / 2) { toast('Terlalu banyak sekaligus. Pilih lebih sedikit.'); return false; }
+    const name = (l, id) => (l.find(x => x.id === id) || {}).name || '', day = d => new Date(d + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
+    const title = t => t.type === 'transfer' ? `${name(db.accounts, t.account_id)} → ${name(db.accounts, t.to_account_id)}` : t.vendor || name(db.categories, t.category_id) || (t.type === 'adjust' ? 'Penyesuaian' : 'Tabungan');
+    const line = t => { const l = el('div', 'line'), minus = t.type === 'expense' || t.amount < 0; l.append(el('span', '', [day(t.date), title(t), t.type === 'transfer' ? '' : name(db.accounts, t.account_id)].filter(Boolean).join(' · ')), el('span', 'num', (t.type === 'transfer' || t.type === 'save' ? '' : minus ? '-' : '+') + rp(Math.abs(t.amount)))); return l; };
+    $('delTitle').textContent = n > 1 ? `Hapus ${n} transaksi?` : 'Hapus transaksi ini?';
+    $('delList').replaceChildren(...chosen.slice(0, 5).map(line), ...(n > 5 ? [el('div', 'mute', `dan ${n - 5} transaksi lain`)] : []));
+    const back = db.transactions.filter(t => !ids.has(t.id) && t.type === 'expense' && (t.tags || []).some(x => x.startsWith('cair:') && ids.has(x.slice(5)))), friend = back.filter(t => t.tags.includes('teman')), office = back.length - friend.length;
+    $('delNote').replaceChildren(...(extra.length ? [el('b', '', 'Pembayaran teman ikut dihapus:'), ...extra.map(line)] : []),
+      ...(friend.length ? [el('div', '', `${[...new Set(friend.map(t => t.vendor))].join(', ')} kembali tercatat belum bayar.`)] : []), ...(office ? [el('div', '', `${office} talangan kembali menunggu diganti kantor.`)] : []));
+    $('delNote').classList.toggle('hide', !$('delNote').children.length);
+    $('delGo').textContent = all.length > 1 ? `Hapus ${all.length} transaksi` : 'Hapus';
+    $('delSheet').classList.remove('hide');
+    if (!await new Promise(ok => { answer = ok; })) return false;
+    ctx.store().fresh();
+    const gone = new Set(all.map(t => t.id)), copies = ctx.db().transactions.filter(t => gone.has(t.id)).map(t => ({ ...t }));
+    await ctx.store().removeMany([...gone]); ctx.refresh();
+    toast(copies.length > 1 ? `${copies.length} transaksi dihapus` : 'Transaksi dihapus', async () => { await ctx.store().removeMany([...gone]); await ctx.store().saveMany(copies); });
+    return true;
   }
 
   // ---------- geser baris: kiri hapus, kanan catat lagi
@@ -43,7 +72,7 @@ window.UX = function (ctx) {
       active = false; row.classList.remove('drag'); wrap.classList.remove('armed'); move(0);
       if (e.type === 'pointercancel' || Math.abs(dx) < 80) return;
       if (dx > 0) { ctx.fill({ ...t, date: ctx.today() }); toast('Form terisi. Periksa lalu Simpan.'); }
-      else await remove(t).catch(err => toast('Gagal menghapus: ' + err.message));
+      else await remove([t]).catch(err => toast('Gagal menghapus: ' + err.message));
     };
     row.addEventListener('pointerup', end); row.addEventListener('pointercancel', end);
     row.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);

@@ -268,7 +268,7 @@
     editing = null; $('vendor').value = $('amount').value = $('note').value = $('fee').value = '';
     $('claim').checked = $('claimPaid').checked = false;
     $('date').value = today(); $('formTitle').textContent = 'New Transaction';
-    $('del').classList.add('hide'); $('cancel').classList.add('hide'); $('del').textContent = 'Hapus';
+    $('del').classList.add('hide'); $('cancel').classList.add('hide');
     [...$('types').children].forEach(b => b.disabled = false);
     $('feeWrap').classList.remove('hide');
     setType(type === 'adjust' ? 'expense' : type);
@@ -303,6 +303,12 @@
     const c = db.categories.find(x => x.id === t.category_id) || {}, who = el('div', 'who');
     who.append((t.type === 'expense' || t.type === 'income') && Brand.badge(t.vendor) || el('span', 'tile', t.type === 'transfer' ? '🔁' : t.type === 'save' ? '🎯' : t.type === 'adjust' ? '✏️' : Charts.icon(c.name, c.grp)), left);
     row.append(who, el('div', cls + ' num', (t.type === 'transfer' || t.type === 'save' ? '' : minus ? '-' : '+') + rp(Math.abs(t.amount))));
+    if (opt && opt.pick) { // mode pilih banyak: ketukan memilih, bukan membuka
+      const box = el('input', 'pickBox'), wrap = el('div', 'swipe'), mark = () => { box.checked = opt.pick.has(t.id); row.classList.toggle('picked', box.checked); };
+      box.type = 'checkbox'; box.setAttribute('aria-label', `Pilih ${title}, ${rp(Math.abs(t.amount))}`); mark();
+      box.onclick = ev => { ev.stopPropagation(); opt.toggle(t.id); mark(); }; row.onclick = () => { opt.toggle(t.id); mark(); };
+      row.classList.add('pickRow'); who.prepend(box); wrap.append(row); return wrap;
+    }
     row.onclick = () => edit(t); return ux.swipe(row, t);
   }
 
@@ -680,6 +686,7 @@
     view = v;
     // Tombol kembali browser: satu langkah per halaman
     if (v !== 'add' && v !== page) { if (!popping) try { window.history[page ? 'pushState' : 'replaceState']({ v }, ''); } catch (e) {} page = v; }
+    if (v !== 'history' && v !== 'add' && txPage) txPage.stopPick();
     if (v !== 'add') [...$('nav').children].forEach(x => x.classList.toggle('on', x.dataset.v === v));
     $('nav').classList.remove('hide');
     $('app').classList.toggle('hide', v !== 'add'); document.body.classList.toggle('modal', v === 'add');
@@ -828,7 +835,7 @@
         suggest(); plan.hint();
       } });
     plan.fillScopes();
-    ux = UX({ $, el, rp, today, store: () => store, refresh: () => render(), show, fill: t => {
+    ux = UX({ $, el, rp, today, db: () => db, store: () => store, refresh: () => render(), show, fill: t => {
       show('add'); reset(); setType(t.type); $('date').value = t.date; $('account').value = t.account_id; $('vendor').value = t.vendor || '';
       $('amount').value = t.amount.toLocaleString('id-ID'); if (t.category_id) $('category').value = t.category_id; suggest(); plan.hint();
     } });
@@ -873,7 +880,7 @@
     [$('draftOpen'), $('draftSheet')].forEach(n => new MutationObserver(watch).observe(n, { attributes: true, attributeFilter: ['class'] }));
     setTimeout(watch);
     Shell({ $, pick: kind => { show('add'); reset(); setType(kind); } });
-    txPage = TxPage({ $, el, rp, today, cut, db: () => db, row: txRow, exportCsv: rows => io.exportRows(rows), markPaid: list => claims.markPaid(list) });
+    txPage = TxPage({ $, el, rp, today, cut, db: () => db, row: txRow, exportCsv: rows => io.exportRows(rows), markPaid: list => claims.markPaid(list), remove: list => ux.remove(list) });
     assets = Assets({ $, el, rp, today, cut, db: () => db, store: () => store, refresh: () => render(), openAccount: id => openHistory({ account: id, range: 'all' }),
       // Harga saham diambil lewat Apps Script (GOOGLEFINANCE), hanya bila sudah tersambung
       stockPrices: async codes => { if (!loadSync()) return null; const r = await call('prices', { codes }); if (!r.ok) throw new Error(r.error); return r.harga; } });
@@ -1012,7 +1019,7 @@
     setTimeout(syncNow, 300);
     Phone({ $, el, config: loadSync, online: () => syncNow() });
     const discard = sources => { if (sources.length && loadSync()) call('rejectDrafts', { sumber: sources }).catch(e => note('Gagal membuang draf di server: ' + e.message)); };
-    importer = Importer({ $, el, ensureCard, discard, split: seed => split.open(seed), db: () => db, store: () => store, history, refresh: () => render() });
+    importer = Importer({ $, el, ensureCard, discard, split: seed => split.open(seed), settle: (id, x) => split.settle(id, x), dmy, db: () => db, store: () => store, history, refresh: () => render() });
     $('login').classList.add('hide'); $('rMonth').value = thisPeriod(); show('home');
     if (damaged) ux.toast(loadSync() ? 'Data di perangkat ini rusak. Mengambil ulang dari Google Sheets.' : 'Data di perangkat ini rusak dan tidak terbaca. Pulihkan dari cadangan di Settings > Impor & ekspor data.', null, 15000);
     $('types').replaceChildren(...Object.entries(TYPES).filter(([t]) => t !== 'save').map(([t, label]) => {
@@ -1032,9 +1039,8 @@
   $('amount').oninput = () => { suggest(); plan.hint(); };
   $('claim').onchange = () => { claimFields(); plan.hint(); };
   $('cancel').onclick = () => { reset(); $('msg').textContent = ''; leaveForm(); };
-  $('del').onclick = async () => { // dua kali ketuk untuk menghapus
-    if ($('del').textContent === 'Hapus') return void ($('del').textContent = 'Ketuk lagi untuk menghapus');
-    try { const gone = editing; await ux.remove(gone); reset(); leaveForm(); } catch (e) { $('msg').textContent = 'Gagal menghapus: ' + e.message; }
+  $('del').onclick = async () => { // konfirmasinya di ux.remove
+    try { if (await ux.remove([editing])) { reset(); leaveForm(); } } catch (e) { $('msg').textContent = 'Gagal menghapus: ' + e.message; }
   };
   let sureDate = '';
   $('form').onsubmit = async ev => {

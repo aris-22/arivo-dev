@@ -114,8 +114,13 @@ window.Importer = function (ctx) {
         card.append(el('div', 'mute', 'Saran dari riwayat:'), row);
       }
       if (x.why) card.append(el('div', 'near', x.why));
+      const payers = x.type === 'income' ? Ledger.friendMatches(db.transactions, x).slice(0, 3) : [];
+      if (payers.length) card.append(el('div', 'near', `Mungkin bayaran patungan dari ${[...new Set(payers.map(t => t.vendor))].join(' atau ')}. Kalau disimpan biasa, terhitung pemasukan.`));
       const acts = el('div', 'searchRow draftActs'), act = (text, run) => { const b = el('button', 'mini', text); b.type = 'button'; b.onclick = run; acts.append(b); };
       if (x.type === 'expense') act('👥 Patungan', () => { show(false); ctx.split({ draft: x, amount: x.amount, date: x.date, vendor: x.vendor, category_id: x.category_id, account_id: x.account_id }); });
+      payers.forEach(t => act(`👥 Bayaran dari ${t.vendor}${payers.filter(o => o.vendor === t.vendor).length > 1 ? `, ${ctx.dmy(t.date)}` : ''}`, async () => {
+        const msg = await ctx.settle(t.id, x).catch(e => 'Gagal menyimpan: ' + e.message); if (msg) { render(); say(msg); }
+      }));
       if (!x.on) act('Buang draf ini', () => { if (x.server) ctx.discard([x.source]); take([x]); });
       if (acts.children.length) card.append(acts);
       return card;
@@ -125,7 +130,7 @@ window.Importer = function (ctx) {
   }
   $('shotBtn').onclick = () => $('shots').click();
   $('shots').onchange = () => { const files = [...$('shots').files]; if (files.length) read(files); };
-  $('draftOpen').onclick = () => show(true);
+  $('draftOpen').onclick = () => { render(); show(true); };
   $('draftClose').onclick = () => show(false);
   $('draftSheet').onclick = ev => { if (ev.target === $('draftSheet')) show(false); };
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') show(false); });
@@ -172,8 +177,12 @@ window.Importer = function (ctx) {
         if (old.has(x.source)) return old.get(x.source); // pertahankan suntingan yang belum disimpan
         const dup = db.transactions.find(t => !t.demo && !taken.has(t) && t.date === x.date && t.amount === x.amount && (x.type === 'income' ? t.type === 'income' : t.type !== 'income'));
         if (dup) { taken.add(dup); x.on = false; x.why = 'Sepertinya sudah tercatat'; }
-        const part = !dup && parts.find(p => !usedPart.has(p) && p.amount === (x.type === 'income' ? x.amount : -x.amount) && near(p.date, x.date));
+        // Teman sudah dicatat bayar lewat "Catat pembayaran", tanggalnya bisa beda beberapa hari dari email bank
+        const paid = !dup && x.type === 'income' && db.transactions.find(t => !taken.has(t) && t.type === 'income' && (t.tags || []).includes('teman') && !t.source && t.amount === x.amount && t.account_id === x.account_id && near(t.date, x.date));
+        if (paid) { taken.add(paid); x.on = false; x.why = `Sepertinya bayaran ${paid.vendor} yang sudah dicatat. Buang saja.`; }
+        const part = !dup && !paid && parts.find(p => !usedPart.has(p) && p.amount === (x.type === 'income' ? x.amount : -x.amount) && near(p.date, x.date));
         if (part) { usedPart.add(part); x.on = false; x.why = 'Bagian dari patungan yang sudah dicatat. Buang saja.'; }
+        if (!dup && !paid && !part && x.type === 'income' && Ledger.friendMatches(db.transactions, x).length) x.on = false;
         return x;
       });
       list = list.filter(x => !x.server).concat(fresh); keep(KEY, list); render();

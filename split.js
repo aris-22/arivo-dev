@@ -123,6 +123,11 @@ window.Split = function (ctx) {
   const paymentOf = t => { const tag = (t.tags || []).find(x => x.startsWith('cair:')); return (tag && ctx.db().transactions.find(x => x.id === tag.slice(5))) || null; };
   // Bagian yang dulu hanya dicentang lunas (tag 'cair' tanpa pembayaran) tetap bisa dicatat dari form edit
   const owing = () => ctx.db().transactions.filter(t => t.id === only && !paymentOf(t) && !Ledger.friendPending([t]).length).concat(Ledger.friendPending(ctx.db().transactions)).sort((a, b) => a.date.localeCompare(b.date)), sum = list => list.reduce((a, t) => a + t.amount, 0);
+  const payment = (t, date, account_id) => {
+    const income = ctx.db().categories.filter(c => c.kind === 'income'), cat = income.find(c => c.name === 'Incoming Transfer') || income[0], note = t.note || 'Patungan';
+    return { id: crypto.randomUUID(), date, type: 'income', account_id, to_account_id: null, category_id: cat.id, vendor: t.vendor, note: 'Bayar ' + note.slice(0, 1).toLowerCase() + note.slice(1), amount: t.amount, tags: ['ganti', 'teman'] };
+  };
+  const settled = (t, pay) => ({ ...t, tags: t.tags.filter(x => x !== 'cair' && !x.startsWith('cair:')).concat('cair:' + pay.id) });
   function drawOwed() {
     const list = owing(), db = ctx.db(), count = () => { const c = list.filter(t => picked.has(t.id)); $('oweSum').textContent = `${c.length} dipilih · ${rp(sum(c))}`; $('oweGo').disabled = !c.length; };
     $('oweTotal').textContent = list.length ? rp(sum(list)) : 'Semua teman sudah bayar.'; $('oweForm').classList.toggle('hide', !list.length); $('oweMsg').textContent = '';
@@ -133,6 +138,18 @@ window.Split = function (ctx) {
     })); count();
     if (!$('oweAcc').options.length || $('oweAcc').options.length !== db.accounts.length) $('oweAcc').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id)));
   }
+  // Uang masuk dari draf dicatat sebagai bayaran bagian teman ini. Mengembalikan pesan bila tidak bisa.
+  async function settle(id, x) {
+    ctx.store().fresh();
+    const db = ctx.db(), t = Ledger.friendMatches(db.transactions, x).find(o => o.id === id), sources = String(x.source || '').split(' ').filter(Boolean);
+    if (sources.length && db.transactions.some(o => String(o.source || '').split(' ').some(s => sources.includes(s)))) return 'Draf ini sudah tersimpan.';
+    if (!t) return 'Nominalnya tidak lagi sama, atau bagian teman ini sudah lunas.';
+    if (!db.accounts.some(a => a.id === x.account_id)) return 'Akunnya sudah dihapus. Pilih ulang.';
+    const pay = { ...payment(t, x.date, x.account_id), ...(x.source ? { source: x.source, merchant: x.merchant || '' } : {}) };
+    await ctx.store().saveMany([pay]); await ctx.store().save(settled(t, pay)); ctx.drafts().take([x]); ctx.refresh();
+    ctx.toast(`Bayaran ${t.vendor} ${rp(t.amount)} tercatat`, async () => { await ctx.store().removeMany([pay.id]); ctx.drafts().put([x]); });
+    return '';
+  }
   function openOwed(id) {
     only = typeof id === 'string' ? id : null;
     const list = owing(), first = list.find(t => t.id === only) || list[0]; picked = new Set(only ? [only] : list.length === 1 ? [list[0].id] : []); $('oweAcc').replaceChildren();
@@ -141,11 +158,11 @@ window.Split = function (ctx) {
   $('oweGo').onclick = async () => {
     const chosen = owing().filter(t => picked.has(t.id)), date = $('oweDate').value; if (!chosen.length) return;
     if (!date || date < '2000-01-01') return void ($('oweMsg').textContent = 'Isi tanggal diterima.');
-    const income = ctx.db().categories.filter(c => c.kind === 'income'), cat = income.find(c => c.name === 'Incoming Transfer') || income[0]; $('oweGo').disabled = true;
+    $('oweGo').disabled = true;
     try {
-      const pays = chosen.map(t => ({ id: crypto.randomUUID(), date, type: 'income', account_id: $('oweAcc').value, to_account_id: null, category_id: cat.id, vendor: t.vendor, note: 'Bayar ' + t.note.toLowerCase().slice(0, 1) + t.note.slice(1), amount: t.amount, tags: ['ganti', 'teman'] }));
+      const pays = chosen.map(t => payment(t, date, $('oweAcc').value));
       await ctx.store().saveMany(pays);
-      for (const [i, t] of chosen.entries()) await ctx.store().save({ ...t, tags: t.tags.filter(x => x !== 'cair' && !x.startsWith('cair:')).concat('cair:' + pays[i].id) });
+      for (const [i, t] of chosen.entries()) await ctx.store().save(settled(t, pays[i]));
       $('oweSheet').classList.add('hide'); if (only) ctx.leaveForm(); only = null; ctx.refresh();
       // Menghapus pembayarannya saja sudah cukup: bagiannya kembali menunggu
       ctx.toast(`${rp(sum(chosen))} dari teman tercatat`, () => ctx.store().removeMany(pays.map(t => t.id)));
@@ -162,5 +179,5 @@ window.Split = function (ctx) {
     const list = Ledger.friendPending(ctx.db().transactions); $('oweBanner').classList.toggle('hide', !list.length);
     $('oweBanner').textContent = `👥 Teman belum bayar: ${rp(sum(list))} · ${list.length} orang`;
   }
-  return { open, renderBanner, pay: openOwed, paymentOf };
+  return { open, renderBanner, pay: openOwed, paymentOf, settle };
 };

@@ -1,5 +1,12 @@
 # Riwayat perubahan
 
+## 1.12.0 (29 Des 2026)
+
+- Hapus transaksi kini selalu minta konfirmasi, termasuk saat baris digeser.
+- Transactions: tombol "Pilih" untuk menghapus banyak transaksi sekaligus, bisa diurungkan.
+- Menghapus bagian teman yang sudah lunas ikut menghapus catatan pembayarannya.
+- Draf uang masuk yang nominalnya sama dengan utang teman punya tombol "Bayaran dari ...", jadi tidak terhitung pemasukan.
+
 ## 1.11.3 (29 Des 2026)
 
 - Patungan dirapikan: keterangan bayaran teman tidak lagi berulang, dan nama teman tidak muncul sebagai saran belanja atau saran tagihan.
