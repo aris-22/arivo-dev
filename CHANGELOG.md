@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.11.1 (29 Des 2026)
+
+- Versi DEV kini hanya bisa tersambung ke Sheet Arivo Dev. Sambungan ke Sheet lain diputus sendiri, supaya percobaan tidak masuk ke data asli.
+
 ## 1.11.0 (29 Des 2026)
 
 - Patungan: isi total dan bayaran tiap teman, lalu Arivo mencatat jatah Anda sebagai pengeluaran dan sisanya sebagai pindah uang antar akun, termasuk kembalian. Teman yang belum bayar muncul di Beranda. Draf bisa dibuang satu per satu.

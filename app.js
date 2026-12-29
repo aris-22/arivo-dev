@@ -892,8 +892,13 @@
     // ---- Sinkron Google Sheets ----
     let busy = false, again = false, timer = null, importer = null;
     const note = text => { $('syncMsg').textContent = text; };
+    // DEV hanya boleh bicara dengan Sheet Dev. Repo publik: yang disimpan sidik (SHA-256) alamatnya, bukan alamatnya.
+    const SHEET_DEV = 'e9585d30d372c5eff409f15368c078db8de811a8ee1a8cdfbbde9875a17afce0', NOT_DEV = 'DEV hanya boleh tersambung ke Sheet Arivo Dev.';
+    const devUrlOk = async url => !window.ARIVO_DEV || /^http:\/\/127\.0\.0\.1[:\/]/.test(url)
+      || [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(url)))].map(b => b.toString(16).padStart(2, '0')).join('') === SHEET_DEV;
     const call = async (action, body) => {
       const cfg = loadSync();
+      if (!await devUrlOk(cfg.url)) throw new Error(NOT_DEV);
       // text/plain supaya Apps Script menerima tanpa preflight
       const res = await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify({ ...body, action, key: cfg.key }) });
       if (!res.ok) throw new Error('server menjawab ' + res.status);
@@ -946,6 +951,7 @@
       const url = $('syncUrl').value.trim(), key = $('syncKey').value.trim();
       if (!/^https:\/\/script\.google\.com\//.test(url) && !/^http:\/\/127\.0\.0\.1[:\/]/.test(url)) return note('Alamat harus dari script.google.com.');
       if (window.ARIVO_DEV && url === window.prodSyncUrl()) return note('Itu alamat production. Pakai web app Sheet dev.');
+      if (!await devUrlOk(url)) return note(NOT_DEV);
       if (!key) return note('Isi kuncinya.');
       const old = loadSync();
       if (!old || old.url !== url) keepJson('bukukas-snapshot', null);
@@ -986,6 +992,8 @@
     }
     $('syncOff').onclick = () => { keepJson('bukukas-sync', null); keepJson('bukukas-snapshot', null); $('syncUrl').value = $('syncKey').value = ''; note('Sambungan diputus. Data di perangkat ini tetap ada.'); };
     document.addEventListener('visibilitychange', () => { if (!document.hidden) { catchUp(); syncNow(); } });
+    const wrong = loadSync();
+    if (wrong) devUrlOk(wrong.url).then(ok => { if (ok) return; keepJson('bukukas-sync', null); keepJson('bukukas-snapshot', null); note(NOT_DEV); ux.toast('Sambungan DEV diputus karena bukan ke Sheet Arivo Dev. Data asli aman.', null, 15000); });
     setTimeout(syncNow, 300);
     Phone({ $, el, config: loadSync, online: () => syncNow() });
     const discard = sources => { if (sources.length && loadSync()) call('rejectDrafts', { sumber: sources }).catch(e => note('Gagal membuang draf di server: ' + e.message)); };
