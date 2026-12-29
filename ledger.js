@@ -175,7 +175,7 @@
   function recurring(transactions, categories, today, bills, skip) {
     const groups = new Map(), taken = bills.map(b => b.name.toLowerCase());
     transactions.forEach(t => {
-      if (t.type !== 'expense' || t.bill_id || t.date > today) return;
+      if (t.type !== 'expense' || t.bill_id || t.date > today || hasTag(t, 'teman')) return;
       const name = (t.vendor || '').trim() || (categories.find(c => c.id === t.category_id) || {}).name;
       if (!name) return;
       const key = name.toLowerCase();

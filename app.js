@@ -188,8 +188,9 @@
   }
 
   // Saran isi cepat dari riwayat: pasangan vendor + kategori yang paling sering, dengan nominal yang biasa
+  // Baris bagian teman tidak ikut: itu nama orang, bukan kebiasaan belanja
   function history() {
-    return db.transactions;
+    return db.transactions.filter(t => !(t.tags || []).includes('teman'));
   };
   function suggest() {
     const box = $('suggest'), q = $('vendor').value.trim().toLowerCase(), typed = Ledger.parseAmount($('amount').value.trim());
@@ -294,7 +295,7 @@
       : t.type === 'adjust' ? 'Penyesuaian saldo' : t.type === 'save' ? `${t.amount < 0 ? 'Tarik dari' : 'Setor ke'} ${goalName(t.goal_id)}` : (t.vendor || name(db.categories, t.category_id));
     const fundAcc = Ledger.fundAccountId(db.goals);
     const fromFund = t.type === 'expense' && !!fundAcc && t.account_id === fundAcc;
-    const sub = [opt && opt.date === false ? '' : t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.tags.includes('teman') ? (t.type === 'income' ? 'Bayar patungan' : Ledger.friendPending(db.transactions).some(x => x.id === t.id) ? 'Teman: belum bayar' : 'Teman: sudah bayar') : t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
+    const sub = [opt && opt.date === false ? '' : t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.tags.includes('teman') ? (t.type === 'income' ? (/^bayar patungan/i.test(t.note || '') ? '' : 'Bayar patungan') : Ledger.friendPending(db.transactions).some(x => x.id === t.id) ? 'Teman: belum bayar' : 'Teman: sudah bayar') : t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
     const row = el('div', 'row'), left = el('div');
     left.append(el('div', '', title), el('div', 'mute', sub));
     const minus = t.type === 'expense' || t.amount < 0;
@@ -849,7 +850,7 @@
     };
     $('logoMany').onclick = () => $('logoFiles').click();
     $('logoFiles').onchange = async () => {
-      const names = [...new Set(db.accounts.map(a => a.name).concat(history().map(t => t.vendor).filter(Boolean)))], done = [], missed = [];
+      const names = [...new Set(db.accounts.map(a => a.name).concat(db.transactions.map(t => t.vendor).filter(Boolean)))], done = [], missed = [];
       for (const file of $('logoFiles').files) {
         const hits = Brand.match(file.name, names);
         if (!hits.length) { missed.push(file.name); continue; }

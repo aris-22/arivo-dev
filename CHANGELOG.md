@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.11.3 (29 Des 2026)
+
+- Patungan dirapikan: keterangan bayaran teman tidak lagi berulang, dan nama teman tidak muncul sebagai saran belanja atau saran tagihan.
+- Label patungan di filter History dan PDF Reports kini dibedakan dari talangan kantor.
+
 ## 1.11.2 (29 Des 2026)
 
 - Bagian teman di patungan kini dilunasi lewat tombol "Catat pembayaran", jadi uangnya selalu masuk ke saldo.

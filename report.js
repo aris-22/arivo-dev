@@ -169,7 +169,7 @@ window.Report = function (ctx) {
     section('Daftar semua transaksi periode ini', 'Rincian lengkap sebagai bukti angka di atas, terbaru lebih dulu. Termasuk transfer, tabungan, dan penyesuaian.');
     const kinds = { expense: 'Keluar', income: 'Masuk', transfer: 'Transfer', save: 'Tabungan', adjust: 'Sesuaikan', claim: 'Talangan' };
     table(['Tanggal', 'Jenis', 'Akun', 'Vendor / keterangan', 'Kategori', 'Nominal'], [...mine].sort((a, b) => b.date.localeCompare(a.date)).map(t =>
-      [fmt(t.date, { day: '2-digit', month: '2-digit' }), kinds[t.type], t.type === 'transfer' ? `${accName(data, t.account_id)} -> ${accName(data, t.to_account_id)}` : accName(data, t.account_id), [t.vendor, t.note].filter(Boolean).join(' - ') || '-', cat(t.category_id).name || '-', rp(t.amount)]), [15, 19, 30, 56, 34, 28], [5]);
+      [fmt(t.date, { day: '2-digit', month: '2-digit' }), t.type === 'claim' && (t.tags || []).includes('teman') ? 'Patungan' : kinds[t.type], t.type === 'transfer' ? `${accName(data, t.account_id)} -> ${accName(data, t.to_account_id)}` : accName(data, t.account_id), [t.vendor, t.note].filter(Boolean).join(' - ') || '-', cat(t.category_id).name || '-', rp(t.amount)]), [15, 19, 30, 56, 34, 28], [5]);
 
     const pages = doc.getNumberOfPages();
     for (let i = 1; i <= pages; i++) { doc.setPage(i); doc.setFontSize(8); doc.setTextColor(130, 140, 155); doc.text(`Arivo · ${i} / ${pages}`, 196, 290, { align: 'right' }); }
