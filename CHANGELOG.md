@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.11.2 (29 Des 2026)
+
+- Bagian teman di patungan kini dilunasi lewat tombol "Catat pembayaran", jadi uangnya selalu masuk ke saldo.
+- Patungan memberi peringatan kalau pengeluaran yang sama sepertinya sudah dicatat.
+
 ## 1.11.1 (29 Des 2026)
 
 - Versi DEV kini hanya bisa tersambung ke Sheet Arivo Dev. Sambungan ke Sheet lain diputus sendiri, supaya percobaan tidak masuk ke data asli.

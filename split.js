@@ -44,7 +44,7 @@ window.Split = function (ctx) {
     }));
   }
   function preview() {
-    const db = ctx.db(), total = num($('splitTotal').value), box = $('splitPreview');
+    const db = ctx.db(), total = num($('splitTotal').value), box = $('splitPreview'); warn([]);
     document.querySelectorAll('#splitFriends .splitShare').forEach((i, k) => { if (document.activeElement !== i && friends[k]) i.value = friends[k].share; });
     if (!total) return box.replaceChildren(el('div', 'mute', 'Isi totalnya dulu.'));
     const p = plan(); if (p.mine < 0) return box.replaceChildren(el('div', 'out', `Bagian teman lebih besar dari total, kelebihan ${rp(-p.mine)}.`));
@@ -53,6 +53,14 @@ window.Split = function (ctx) {
     const change = Object.entries(p.change).filter(([, v]) => v).map(([id, v]) => `${nameOf(db.accounts, id)} ${v > 0 ? '+' : ''}${rp(v)}`).join(' · ');
     box.replaceChildren(el('b', '', 'Yang akan dicatat'), ...rows, el('div', 'mute', 'Perubahan saldo: ' + (change || 'tidak ada')));
     const hit = matched(p); if (hit.length) box.append(el('div', 'near', `${hit.length} draf email yang cocok ikut ditutup.`));
+  }
+  // Peringatan catatan ganda; hilang begitu isian diubah
+  function warn(list) {
+    $('splitDup').classList.toggle('hide', !list.length); $('splitSave').classList.toggle('hide', !!list.length);
+    const db = ctx.db();
+    $('splitDupList').replaceChildren(...list.slice(0, 3).map(t => { const l = el('div', 'line'); l.append(el('span', '', [dmy(t.date), nameOf(db.accounts, t.account_id), t.vendor || nameOf(db.categories, t.category_id)].filter(Boolean).join(' · ')), el('span', 'num', rp(t.amount))); return l; }),
+      ...(list.length > 3 ? [el('div', 'mute', `dan ${list.length - 3} catatan lain`)] : []));
+    if (list.length) $('splitDup').scrollIntoView({ block: 'nearest' });
   }
   const bankLines = p => p.lines.filter(l => l.account !== cash());
   const matched = p => ctx.drafts().match(bankLines(p), $('splitDate').value).filter(x => x !== draft);
@@ -77,13 +85,16 @@ window.Split = function (ctx) {
   $('splitClose').onclick = close;
   $('splitSheet').onclick = ev => { if (ev.target === $('splitSheet')) close(); };
 
-  $('splitSave').onclick = async () => {
+  async function save(sure) {
     const say = text => { $('splitMsg').textContent = text; }, total = num($('splitTotal').value), date = $('splitDate').value, people = values();
     if (!total) return say('Isi total yang dibayar.');
     if (!date || date < '2000-01-01' || Ledger.daysBetween(today(), date) > 31) return say('Periksa tanggalnya.');
     if (friends.some(f => !num(f.share))) return say('Isi bagian tiap teman.');
     if (people.some(f => f.got === null)) return say('Uang diterima tidak valid.');
     const p = plan(); if (p.mine < 0) return say('Bagian teman lebih besar dari totalnya.');
+    say('');
+    const twins = sure ? [] : Ledger.splitTwins(ctx.db().transactions, { date, account: $('splitAcc').value, total, mine: p.mine });
+    if (twins.length) return warn(twins);
     const what = $('splitName').value.trim() || nameOf(ctx.db().categories, $('splitCat').value), who = people.map(f => f.name).join(', ');
     const make = o => ({ id: crypto.randomUUID(), date, to_account_id: null, category_id: null, vendor: '', ...o });
     const rows = [
@@ -95,18 +106,23 @@ window.Split = function (ctx) {
     rows[0].tags = rows[0].tags.concat(bankLines(p).map(l => 'mutasi:' + l.amount));
     if (sources) rows[0].source = sources;
     if (draft && draft.merchant && p.mine) rows[0].merchant = draft.merchant;
-    $('splitSave').disabled = true;
+    $('splitSave').disabled = $('splitDupGo').disabled = true;
     try {
       await ctx.store().saveMany(rows); ctx.drafts().take(drafts);
       close(); if (fromForm) ctx.leaveForm(); ctx.refresh();
       ctx.toast(`Patungan tersimpan · jatah Anda ${rp(p.mine)}`, async () => { await ctx.store().removeMany(rows.map(t => t.id)); ctx.drafts().put(drafts); });
     } catch (e) { say('Gagal menyimpan: ' + e.message); }
-    finally { $('splitSave').disabled = false; }
-  };
+    finally { $('splitSave').disabled = $('splitDupGo').disabled = false; }
+  }
+  $('splitSave').onclick = () => save(false);
+  $('splitDupGo').onclick = () => save(true);
+  $('splitDupNo').onclick = () => warn([]);
 
   // ---------- teman yang belum bayar
-  let picked = new Set();
-  const owing = () => Ledger.friendPending(ctx.db().transactions).sort((a, b) => a.date.localeCompare(b.date)), sum = list => list.reduce((a, t) => a + t.amount, 0);
+  let picked = new Set(), only = null; // only: dibuka dari form edit bagian teman ini
+  const paymentOf = t => { const tag = (t.tags || []).find(x => x.startsWith('cair:')); return (tag && ctx.db().transactions.find(x => x.id === tag.slice(5))) || null; };
+  // Bagian yang dulu hanya dicentang lunas (tag 'cair' tanpa pembayaran) tetap bisa dicatat dari form edit
+  const owing = () => ctx.db().transactions.filter(t => t.id === only && !paymentOf(t) && !Ledger.friendPending([t]).length).concat(Ledger.friendPending(ctx.db().transactions)).sort((a, b) => a.date.localeCompare(b.date)), sum = list => list.reduce((a, t) => a + t.amount, 0);
   function drawOwed() {
     const list = owing(), db = ctx.db(), count = () => { const c = list.filter(t => picked.has(t.id)); $('oweSum').textContent = `${c.length} dipilih · ${rp(sum(c))}`; $('oweGo').disabled = !c.length; };
     $('oweTotal').textContent = list.length ? rp(sum(list)) : 'Semua teman sudah bayar.'; $('oweForm').classList.toggle('hide', !list.length); $('oweMsg').textContent = '';
@@ -117,9 +133,10 @@ window.Split = function (ctx) {
     })); count();
     if (!$('oweAcc').options.length || $('oweAcc').options.length !== db.accounts.length) $('oweAcc').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id)));
   }
-  function openOwed() {
-    const list = owing(); picked = new Set(list.length === 1 ? [list[0].id] : []); $('oweAcc').replaceChildren();
-    drawOwed(); if (list.length) $('oweAcc').value = list[0].account_id; $('oweDate').value = today(); $('oweSheet').classList.remove('hide');
+  function openOwed(id) {
+    only = typeof id === 'string' ? id : null;
+    const list = owing(), first = list.find(t => t.id === only) || list[0]; picked = new Set(only ? [only] : list.length === 1 ? [list[0].id] : []); $('oweAcc').replaceChildren();
+    drawOwed(); if (list.length) $('oweAcc').value = first.account_id; $('oweDate').value = today(); $('oweSheet').classList.remove('hide');
   }
   $('oweGo').onclick = async () => {
     const chosen = owing().filter(t => picked.has(t.id)), date = $('oweDate').value; if (!chosen.length) return;
@@ -129,21 +146,21 @@ window.Split = function (ctx) {
       const pays = chosen.map(t => ({ id: crypto.randomUUID(), date, type: 'income', account_id: $('oweAcc').value, to_account_id: null, category_id: cat.id, vendor: t.vendor, note: 'Bayar ' + t.note.toLowerCase().slice(0, 1) + t.note.slice(1), amount: t.amount, tags: ['ganti', 'teman'] }));
       await ctx.store().saveMany(pays);
       for (const [i, t] of chosen.entries()) await ctx.store().save({ ...t, tags: t.tags.filter(x => x !== 'cair' && !x.startsWith('cair:')).concat('cair:' + pays[i].id) });
-      $('oweSheet').classList.add('hide'); ctx.refresh();
+      $('oweSheet').classList.add('hide'); if (only) ctx.leaveForm(); only = null; ctx.refresh();
       // Menghapus pembayarannya saja sudah cukup: bagiannya kembali menunggu
       ctx.toast(`${rp(sum(chosen))} dari teman tercatat`, () => ctx.store().removeMany(pays.map(t => t.id)));
     } catch (e) { $('oweMsg').textContent = 'Gagal menyimpan: ' + e.message; $('oweGo').disabled = false; }
   };
   $('oweClose').onclick = () => $('oweSheet').classList.add('hide');
   $('oweSheet').onclick = ev => { if (ev.target === $('oweSheet')) $('oweSheet').classList.add('hide'); };
-  $('oweBtn').onclick = $('oweBanner').onclick = openOwed;
+  $('oweBtn').onclick = $('oweBanner').onclick = () => openOwed();
   document.addEventListener('keydown', ev => { // hanya lembar ini yang ditutup, form di bawahnya tetap terbuka
     const top = ['splitSheet', 'oweSheet'].map($).find(s => !s.classList.contains('hide'));
     if (ev.key === 'Escape' && top) { ev.stopPropagation(); top.classList.add('hide'); }
   }, true);
   function renderBanner() {
-    const list = owing(); $('oweBanner').classList.toggle('hide', !list.length);
+    const list = Ledger.friendPending(ctx.db().transactions); $('oweBanner').classList.toggle('hide', !list.length);
     $('oweBanner').textContent = `👥 Teman belum bayar: ${rp(sum(list))} · ${list.length} orang`;
   }
-  return { open, renderBanner };
+  return { open, renderBanner, pay: openOwed, paymentOf };
 };

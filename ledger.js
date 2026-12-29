@@ -204,6 +204,10 @@
 
   // Akun yang dipakai target Dana Darurat (null bila belum ditautkan)
   function fundAccountId(goals) { const g = (goals || []).find(x => /dana darurat/i.test(String(x.name))); return g && g.account_id || null; }
-  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
+  // Pengeluaran yang mungkin sama dengan patungan ini: tanggal dan akun sama, nominalnya total atau jatah sendiri
+  function splitTwins(txs, { date, account, total, mine }) {
+    return txs.filter(t => t.type === 'expense' && !t.demo && t.date === date && t.account_id === account && !hasTag(t, 'teman') && (t.amount === total || (mine > 0 && t.amount === mine) || hasTag(t, 'mutasi:-' + total)));
+  }
+  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

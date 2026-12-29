@@ -228,9 +228,16 @@
     $('claimWrap').classList.toggle('hide', type !== 'expense' && type !== 'income');
     const friend = !!editing && (editing.tags || []).includes('teman');
     $('claimLabel').textContent = friend ? (type === 'income' ? 'Ini bayaran patungan dari teman' : 'Bagian teman (patungan)') : type === 'income' ? 'Ini penggantian dari kantor' : 'Diganti kantor';
-    $('claimPaidText').textContent = friend ? 'Sudah dibayar teman' : 'Sudah diganti (tidak masuk daftar menunggu)';
     $('splitOpen').classList.toggle('hide', type !== 'expense' || !!editing);
-    $('claimPaidWrap').classList.toggle('hide', !(type === 'expense' && $('claim').checked && editing));
+    $('claimPaidWrap').classList.toggle('hide', !(type === 'expense' && $('claim').checked && editing && !friend));
+    // Bagian teman: lunas hanya lewat "Catat pembayaran", supaya uangnya selalu ikut masuk ke saldo
+    const owed = friend && type === 'expense' && $('claim').checked, paid = owed && split.paymentOf(editing);
+    $('friendPayWrap').classList.toggle('hide', !owed);
+    if (owed) {
+      $('friendPayInfo').textContent = paid ? `✅ Sudah dibayar ${rp(paid.amount)} ke ${(db.accounts.find(a => a.id === paid.account_id) || {}).name || 'akun'}, ${dmy(paid.date)}`
+        : (editing.tags || []).includes('cair') ? 'Ditandai lunas, tapi uang masuknya belum tercatat.' : 'Belum dibayar teman.';
+      $('friendPay').classList.toggle('hide', !!paid);
+    }
   }
   function setType(t) {
     type = t; $('form').dataset.type = t;
@@ -250,6 +257,8 @@
     if (!$('claim').checked) return rest.filter(x => x !== 'teman');
     if (type === 'income') return rest.concat('ganti');
     if (type !== 'expense') return rest;
+    // Status bayar bagian teman tidak diubah dari form; diambil dari data terbaru karena bisa berubah lewat sinkron
+    if (rest.includes('teman')) return rest.concat('talangan', ((db.transactions.find(x => x.id === editing.id) || editing).tags || []).filter(x => x === 'cair' || x.startsWith('cair:')));
     if (!editing || !$('claimPaid').checked) return rest.concat('talangan');
     const paid = !Ledger.pendingClaims(db.transactions).some(x => x.id === editing.id) && old.find(x => x.startsWith('cair:'));
     return rest.concat('talangan', paid || 'cair');
@@ -886,6 +895,11 @@
     if (!added) ensureCard().then(() => localStorage.setItem('bukukas-emoney', '1')).catch(e => console.error(e));
     claims = Claims({ $, el, rp, today, dmy, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
     split = Split({ $, el, rp, today, dmy, db: () => db, store: () => store, drafts: () => importer, leaveForm: () => { reset(); leaveForm(); }, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
+    $('friendPay').onclick = () => {
+      const t = editing, same = $('date').value === t.date && $('account').value === t.account_id && Ledger.parseAmount($('amount').value.trim()) === t.amount && $('vendor').value.trim() === (t.vendor || '') && $('category').value === (t.category_id || '') && $('note').value.trim() === (t.note || '');
+      if (!same) return void ($('msg').textContent = 'Ada perubahan yang belum disimpan. Ketuk Simpan dulu, lalu catat pembayarannya.');
+      split.pay(t.id);
+    };
     $('splitOpen').onclick = () => split.open({ form: true, amount: Ledger.parseAmount($('amount').value.trim()) || 0, date: $('date').value, vendor: $('vendor').value.trim(), category_id: $('category').value, account_id: $('account').value });
     const check = Check({ $, el, rp, today, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
     checkDue = () => check.due(); openCheck = () => check.open(true);
