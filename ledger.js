@@ -104,6 +104,37 @@
     const ids = new Set(txs.map(t => t.id));
     return txs.filter(t => t.type === 'expense' && hasTag(t, 'talangan') && !(t.tags || []).some(x => x === 'cair' || (x.startsWith('cair:') && ids.has(x.slice(5)))));
   }
+  // Bagian patungan yang belum dibayar teman memakai mekanisme yang sama, ditambah tag 'teman'
+  const friendPending = txs => pendingClaims(txs).filter(t => hasTag(t, 'teman')), officePending = txs => pendingClaims(txs).filter(t => !hasTag(t, 'teman'));
+  // Bagian rata untuk tiap teman, dibulatkan ke atas ke ribuan; selisihnya mengurangi jatah sendiri
+  function evenShare(total, friends) {
+    if (!total || !friends) return 0;
+    const up = Math.ceil(total / (friends + 1) / 1000) * 1000;
+    return up * friends <= total && up * friends >= total / 2 && total - up * friends > 0 ? up : Math.floor(total / (friends + 1));
+  }
+  // Patungan: total dibayar dari satu akun, friends = [{ name, share, got, to, back }] (got = uang diterima, kembalian dari back).
+  // Hasil: jatah sendiri, pindah uang antar akun, yang belum dibayar, perubahan saldo, dan mutasi aslinya.
+  function splitPlan({ total, account, friends }) {
+    const sum = list => list.reduce((a, b) => a + b, 0), mine = total - sum(friends.map(f => f.share)), moves = [], owed = [], change = {}, lines = [{ account, amount: -total }];
+    const add = (id, n) => { change[id] = (change[id] || 0) + n; };
+    const move = (from, to, amount, name) => {
+      if (from === to || !amount) return;
+      const same = moves.find(m => m.from === from && m.to === to), back = moves.find(m => m.from === to && m.to === from), m = same || back;
+      if (!m) return void moves.push({ from, to, amount, names: [name] });
+      if (!m.names.includes(name)) m.names.push(name);
+      m.amount += same ? amount : -amount;
+      if (m.amount < 0) Object.assign(m, { from, to, amount: -m.amount });
+    };
+    add(account, -total);
+    friends.forEach(f => {
+      const kept = Math.min(f.got, f.share), extra = Math.max(0, f.got - f.share);
+      if (f.got) { add(f.to, f.got); lines.push({ account: f.to, amount: f.got }); }
+      if (extra) { add(f.back, -extra); lines.push({ account: f.back, amount: -extra }); }
+      move(account, f.to, kept, f.name); move(f.back, f.to, extra, f.name);
+      if (f.share > kept) owed.push({ name: f.name, amount: f.share - kept });
+    });
+    return { mine, moves: moves.filter(m => m.amount), owed, change, lines };
+  }
   function summaryTxs(db) {
     const goals = db.goals || [], linked = new Set(goals.map(g => g.account_id).filter(Boolean));
     const save = (t, amount) => ({ ...t, type: 'save', amount });
@@ -173,6 +204,6 @@
 
   // Akun yang dipakai target Dana Darurat (null bila belum ditautkan)
   function fundAccountId(goals) { const g = (goals || []).find(x => /dana darurat/i.test(String(x.name))); return g && g.account_id || null; }
-  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

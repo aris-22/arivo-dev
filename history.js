@@ -93,8 +93,8 @@ window.TxPage = function (ctx) {
     const recap = $('claimRecap'), claimOn = f.type === 'claim';
     recap.classList.toggle('hide', !claimOn);
     if (claimOn) {
-      const pendingIds = new Set(Ledger.pendingClaims(db.transactions).map(t => t.id));
-      const pend = rows.filter(t => pendingIds.has(t.id)), paid = rows.filter(t => t.type === 'expense' && Ledger.isClaim(t) && !pendingIds.has(t.id));
+      const pendingIds = new Set(Ledger.officePending(db.transactions).map(t => t.id));
+      const pend = rows.filter(t => pendingIds.has(t.id)), paid = rows.filter(t => t.type === 'expense' && Ledger.isClaim(t) && !t.tags.includes('teman') && !pendingIds.has(t.id));
       const total = list => list.reduce((a, t) => a + t.amount, 0);
       const cell = (label, list) => { const d = el('div'); d.append(el('div', 'mute', label), el('div', 'num', `${list.length} transaksi · ${rp(total(list))}`)); return d; };
       const go = el('button', '', pend.length ? `Tandai ${pend.length} sudah dibayar kantor` : 'Tidak ada yang menunggu'); go.type = 'button'; go.disabled = !pend.length;

@@ -14,13 +14,13 @@ window.Claims = function (ctx) {
     line.append(box, text, el('span', 'num', rp(t.amount))); return line;
   }
   function totals() {
-    const chosen = Ledger.pendingClaims(ctx.db().transactions).filter(t => picked.has(t.id));
+    const chosen = Ledger.officePending(ctx.db().transactions).filter(t => picked.has(t.id));
     if (!typed) $('claimAmount').value = chosen.length ? sum(chosen).toLocaleString('id-ID') : '';
     $('claimSum').textContent = `${chosen.length} dipilih · ${rp(sum(chosen))}`;
     $('claimOldGo').textContent = `Tandai sebagai penggantian (${oldPicked.size})`; $('claimOldGo').disabled = !oldPicked.size;
   }
   function draw() {
-    const db = ctx.db(), list = Ledger.pendingClaims(db.transactions).sort((a, b) => a.date.localeCompare(b.date)), old = oldIncome();
+    const db = ctx.db(), list = Ledger.officePending(db.transactions).sort((a, b) => a.date.localeCompare(b.date)), old = oldIncome();
     $('claimMsg').textContent = '';
     $('claimTotal').textContent = list.length ? `${list.length} transaksi · ${rp(sum(list))}` : 'Tidak ada yang menunggu diganti.';
     $('claimList').replaceChildren(...list.map(t => row(t, picked)));
@@ -33,7 +33,7 @@ window.Claims = function (ctx) {
     $('claimSheet').classList.toggle('hide', !on);
     if (!on) return;
     const db = ctx.db();
-    picked = new Set(Ledger.pendingClaims(db.transactions).map(t => t.id)); oldPicked = new Set(oldIncome().map(t => t.id)); typed = false;
+    picked = new Set(Ledger.officePending(db.transactions).map(t => t.id)); oldPicked = new Set(oldIncome().map(t => t.id)); typed = false;
     const keep = $('claimAccount').value;
     $('claimAccount').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id)));
     $('claimAccount').value = db.accounts.some(a => a.id === keep) ? keep : (db.accounts.find(a => a.name === 'BTN') || db.accounts[0]).id;
@@ -42,13 +42,13 @@ window.Claims = function (ctx) {
   }
   // Baris kecil di beranda selama ada yang belum diganti
   function renderBanner() {
-    const list = Ledger.pendingClaims(ctx.db().transactions);
+    const list = Ledger.officePending(ctx.db().transactions);
     $('claimBanner').classList.toggle('hide', !list.length);
     $('claimBanner').textContent = `🧾 Menunggu diganti kantor: ${rp(sum(list))} · ${list.length} transaksi`;
   }
 
   $('claimGo').onclick = async () => {
-    const db = ctx.db(), chosen = Ledger.pendingClaims(db.transactions).filter(t => picked.has(t.id)), amount = Ledger.parseAmount($('claimAmount').value.trim());
+    const db = ctx.db(), chosen = Ledger.officePending(db.transactions).filter(t => picked.has(t.id)), amount = Ledger.parseAmount($('claimAmount').value.trim());
     if (!chosen.length) return void ($('claimMsg').textContent = 'Pilih minimal satu transaksi.');
     if (!amount) return void ($('claimMsg').textContent = 'Jumlah diterima tidak valid.');
     if (!$('claimDate').value) return void ($('claimMsg').textContent = 'Isi tanggal diterima.');
@@ -71,7 +71,7 @@ window.Claims = function (ctx) {
     ctx.toast(`${chosen.length} pemasukan lama ditandai penggantian`, async () => { for (const t of chosen) await ctx.store().save(t); });
   };
   $('claimCsv').onclick = () => {
-    const db = ctx.db(), list = Ledger.pendingClaims(db.transactions).filter(t => picked.has(t.id)).sort((a, b) => a.date.localeCompare(b.date));
+    const db = ctx.db(), list = Ledger.officePending(db.transactions).filter(t => picked.has(t.id)).sort((a, b) => a.date.localeCompare(b.date));
     if (!list.length) return void ($('claimMsg').textContent = 'Pilih minimal satu transaksi.');
     // Awalan petik mencegah teks dibaca sebagai rumus di spreadsheet
     const safe = v => { let s = String(v === null || v === undefined ? '' : v); if (/^[=+\-@]/.test(s)) s = "'" + s; return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
@@ -87,7 +87,7 @@ window.Claims = function (ctx) {
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') open(false); });
   // Tandai banyak talangan sekaligus sebagai sudah diganti kantor, setelah konfirmasi
   async function markPaid(list) {
-    const db = ctx.db(), pending = new Set(Ledger.pendingClaims(db.transactions).map(t => t.id)), chosen = list.filter(t => pending.has(t.id));
+    const db = ctx.db(), pending = new Set(Ledger.officePending(db.transactions).map(t => t.id)), chosen = list.filter(t => pending.has(t.id));
     if (!chosen.length) return;
     const amount = sum(chosen), acc = db.accounts.find(a => a.name === 'BTN') || db.accounts[0];
     if (!window.confirm(`Tandai ${chosen.length} talangan (${rp(amount)}) sudah dibayar kantor?\n\nPenggantian ${rp(amount)} akan dicatat masuk ke ${acc.name} hari ini.`)) return;

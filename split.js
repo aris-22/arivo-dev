@@ -1,0 +1,149 @@
+// Patungan: pengeluaran hanya sebesar jatah sendiri. Bagian teman dicatat sebagai pindah uang antar akun, atau menunggu dibayar.
+window.Split = function (ctx) {
+  const { $, el, rp, today, dmy } = ctx;
+  const nameOf = (list, id) => (list.find(x => x.id === id) || {}).name || '';
+  const num = v => Ledger.parseAmount(String(v).trim());
+  const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
+  const labeled = (text, node) => { const l = el('label', '', text); l.append(node); return l; };
+  const accountSelect = (value, run) => { const s = el('select'); s.append(...ctx.db().accounts.map(a => new Option(a.name, a.id))); s.value = value; s.onchange = () => run(s.value); return s; };
+  let friends = [], draft = null, even = true, fromForm = false;
+
+  // ---------- isi patungan
+  const cash = () => (ctx.db().accounts.find(a => /^(cash|tunai)$/i.test(a.name)) || {}).id;
+  const friend = () => ({ name: '', share: '', paid: true, got: '', to: $('splitAcc').value, back: $('splitAcc').value });
+  function shareOut() {
+    if (!even) return;
+    const each = Ledger.evenShare(num($('splitTotal').value) || 0, friends.length);
+    friends.forEach(f => { f.share = each ? each.toLocaleString('id-ID') : ''; });
+  }
+  const values = () => friends.map((f, i) => {
+    const share = num(f.share) || 0;
+    return { name: f.name.trim() || `Teman ${i + 1}`, share, got: !f.paid ? 0 : String(f.got).trim() ? num(f.got) : share, to: f.to, back: f.back };
+  });
+  const plan = () => Ledger.splitPlan({ total: num($('splitTotal').value) || 0, account: $('splitAcc').value, friends: values().map(f => ({ ...f, got: f.got || 0 })) });
+
+  function drawFriends() {
+    $('splitFriends').replaceChildren(...friends.map((f, i) => {
+      const box = el('div', 'draft splitFriend'), head = el('div', 'headRow');
+      head.append(el('b', '', `Teman ${i + 1}`));
+      const drop = button('mini', '✕', () => { friends.splice(i, 1); shareOut(); drawFriends(); preview(); }); drop.setAttribute('aria-label', `Hapus teman ${i + 1}`);
+      if (friends.length > 1) head.append(drop);
+      const name = el('input'); name.value = f.name; name.autocomplete = 'off'; name.maxLength = 40; name.placeholder = 'Nama teman'; name.oninput = () => { f.name = name.value; preview(); };
+      const share = el('input'); share.inputMode = 'numeric'; share.autocomplete = 'off'; share.value = f.share; share.className = 'splitShare';
+      share.oninput = () => { f.share = share.value; even = false; $('splitEven').classList.remove('hide'); preview(); extra(); };
+      const duo = el('div', 'duo'); duo.append(labeled('Nama', name), labeled('Bagiannya (Rp)', share));
+      const tabs = el('div', 'tabs'); [[true, 'Sudah bayar'], [false, 'Belum bayar']].forEach(([v, text]) => { const b = button(f.paid === v ? 'on' : '', text, () => { f.paid = v; drawFriends(); preview(); }); b.setAttribute('aria-pressed', f.paid === v); tabs.append(b); });
+      box.append(head, duo, tabs);
+      const got = el('input'), back = labeled('Kembaliannya Anda beri dari', accountSelect(f.back, v => { f.back = v; preview(); }));
+      const extra = () => { const g = f.paid && String(f.got).trim() ? num(f.got) : null; got.placeholder = f.share || '0'; back.classList.toggle('hide', !(g > (num(f.share) || 0))); };
+      if (f.paid) {
+        got.inputMode = 'numeric'; got.autocomplete = 'off'; got.value = f.got; got.className = 'splitGot'; got.oninput = () => { f.got = got.value; extra(); preview(); };
+        const pay = el('div', 'duo'); pay.append(labeled('Uang diterima (Rp)', got), labeled('Masuk ke', accountSelect(f.to, v => { f.to = v; preview(); }))); box.append(pay, back);
+      }
+      extra(); return box;
+    }));
+  }
+  function preview() {
+    const db = ctx.db(), total = num($('splitTotal').value), box = $('splitPreview');
+    document.querySelectorAll('#splitFriends .splitShare').forEach((i, k) => { if (document.activeElement !== i && friends[k]) i.value = friends[k].share; });
+    if (!total) return box.replaceChildren(el('div', 'mute', 'Isi totalnya dulu.'));
+    const p = plan(); if (p.mine < 0) return box.replaceChildren(el('div', 'out', `Bagian teman lebih besar dari total, kelebihan ${rp(-p.mine)}.`));
+    const line = (text, amount, cls) => { const l = el('div', 'line'); l.append(el('span', '', text), el('span', 'num ' + (cls || ''), rp(amount))); return l; };
+    const rows = [line('Jatah Anda (Keluar)', p.mine, 'out'), ...p.moves.map(m => line(`Transfer ${nameOf(db.accounts, m.from)} → ${nameOf(db.accounts, m.to)}`, m.amount)), ...p.owed.map(o => line(`${o.name} belum bayar`, o.amount))];
+    const change = Object.entries(p.change).filter(([, v]) => v).map(([id, v]) => `${nameOf(db.accounts, id)} ${v > 0 ? '+' : ''}${rp(v)}`).join(' · ');
+    box.replaceChildren(el('b', '', 'Yang akan dicatat'), ...rows, el('div', 'mute', 'Perubahan saldo: ' + (change || 'tidak ada')));
+    const hit = matched(p); if (hit.length) box.append(el('div', 'near', `${hit.length} draf email yang cocok ikut ditutup.`));
+  }
+  const bankLines = p => p.lines.filter(l => l.account !== cash());
+  const matched = p => ctx.drafts().match(bankLines(p), $('splitDate').value).filter(x => x !== draft);
+
+  function open(seed) {
+    const db = ctx.db(); draft = seed.draft || null; fromForm = !!seed.form; even = true;
+    $('splitTotal').value = seed.amount ? seed.amount.toLocaleString('id-ID') : ''; $('splitDate').value = seed.date || today(); $('splitName').value = seed.vendor || '';
+    const cats = db.categories.filter(c => c.kind === 'expense' && (!c.hidden || c.id === seed.category_id)).sort((a, b) => a.name.localeCompare(b.name));
+    $('splitCat').replaceChildren(...cats.map(c => new Option(c.name, c.id)));
+    $('splitCat').value = cats.some(c => c.id === seed.category_id) ? seed.category_id : (cats.find(c => c.name === 'Food & Beverage') || cats[0]).id;
+    $('splitAcc').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id))); $('splitAcc').value = seed.account_id || db.accounts[0].id; last = $('splitAcc').value;
+    friends = [friend()]; shareOut(); $('splitMsg').textContent = ''; $('splitEven').classList.add('hide');
+    drawFriends(); preview(); $('splitSheet').classList.remove('hide');
+  }
+  const close = () => $('splitSheet').classList.add('hide');
+  let last = '';
+  $('splitTotal').addEventListener('input', () => { shareOut(); preview(); document.querySelectorAll('#splitFriends .splitGot').forEach((g, k) => { g.placeholder = friends[k] ? friends[k].share || '0' : '0'; }); });
+  $('splitDate').onchange = preview;
+  $('splitAcc').onchange = () => { const now = $('splitAcc').value; friends.forEach(f => { if (f.to === last) f.to = now; if (f.back === last) f.back = now; }); last = now; drawFriends(); preview(); };
+  $('splitAdd').onclick = () => { friends.push(friend()); shareOut(); drawFriends(); preview(); };
+  $('splitEven').onclick = () => { even = true; shareOut(); $('splitEven').classList.add('hide'); drawFriends(); preview(); };
+  $('splitClose').onclick = close;
+  $('splitSheet').onclick = ev => { if (ev.target === $('splitSheet')) close(); };
+
+  $('splitSave').onclick = async () => {
+    const say = text => { $('splitMsg').textContent = text; }, total = num($('splitTotal').value), date = $('splitDate').value, people = values();
+    if (!total) return say('Isi total yang dibayar.');
+    if (!date || date < '2000-01-01' || Ledger.daysBetween(today(), date) > 31) return say('Periksa tanggalnya.');
+    if (friends.some(f => !num(f.share))) return say('Isi bagian tiap teman.');
+    if (people.some(f => f.got === null)) return say('Uang diterima tidak valid.');
+    const p = plan(); if (p.mine < 0) return say('Bagian teman lebih besar dari totalnya.');
+    const what = $('splitName').value.trim() || nameOf(ctx.db().categories, $('splitCat').value), who = people.map(f => f.name).join(', ');
+    const make = o => ({ id: crypto.randomUUID(), date, to_account_id: null, category_id: null, vendor: '', ...o });
+    const rows = [
+      ...(p.mine ? [make({ type: 'expense', account_id: $('splitAcc').value, category_id: $('splitCat').value, vendor: what, note: `Patungan dengan ${who}`, amount: p.mine, tags: ['patungan'] })] : []),
+      ...p.moves.map(m => make({ type: 'transfer', account_id: m.from, to_account_id: m.to, note: `Patungan ${what}: ${m.names.join(', ')}`, amount: m.amount, tags: ['patungan'] })),
+      ...p.owed.map(o => make({ type: 'expense', account_id: $('splitAcc').value, category_id: $('splitCat').value, vendor: o.name, note: `Patungan ${what}`, amount: o.amount, tags: ['talangan', 'teman'] }))];
+    // Mutasi bank yang asli disimpan sebagai tag, supaya draf email yang datang belakangan dikenali
+    const drafts = [...(draft ? [draft] : []), ...matched(p)], sources = drafts.map(x => x.source).filter(Boolean).join(' ');
+    rows[0].tags = rows[0].tags.concat(bankLines(p).map(l => 'mutasi:' + l.amount));
+    if (sources) rows[0].source = sources;
+    if (draft && draft.merchant && p.mine) rows[0].merchant = draft.merchant;
+    $('splitSave').disabled = true;
+    try {
+      await ctx.store().saveMany(rows); ctx.drafts().take(drafts);
+      close(); if (fromForm) ctx.leaveForm(); ctx.refresh();
+      ctx.toast(`Patungan tersimpan · jatah Anda ${rp(p.mine)}`, async () => { await ctx.store().removeMany(rows.map(t => t.id)); ctx.drafts().put(drafts); });
+    } catch (e) { say('Gagal menyimpan: ' + e.message); }
+    finally { $('splitSave').disabled = false; }
+  };
+
+  // ---------- teman yang belum bayar
+  let picked = new Set();
+  const owing = () => Ledger.friendPending(ctx.db().transactions).sort((a, b) => a.date.localeCompare(b.date)), sum = list => list.reduce((a, t) => a + t.amount, 0);
+  function drawOwed() {
+    const list = owing(), db = ctx.db(), count = () => { const c = list.filter(t => picked.has(t.id)); $('oweSum').textContent = `${c.length} dipilih · ${rp(sum(c))}`; $('oweGo').disabled = !c.length; };
+    $('oweTotal').textContent = list.length ? rp(sum(list)) : 'Semua teman sudah bayar.'; $('oweForm').classList.toggle('hide', !list.length); $('oweMsg').textContent = '';
+    $('oweList').replaceChildren(...list.map(t => {
+      const line = el('label', 'check claimRow'), box = el('input'), text = el('span'); box.type = 'checkbox'; box.checked = picked.has(t.id);
+      box.onchange = () => { box.checked ? picked.add(t.id) : picked.delete(t.id); count(); };
+      text.append(el('div', '', t.vendor), el('div', 'mute', [dmy(t.date), t.note].filter(Boolean).join(' · '))); line.append(box, text, el('span', 'num', rp(t.amount))); return line;
+    })); count();
+    if (!$('oweAcc').options.length || $('oweAcc').options.length !== db.accounts.length) $('oweAcc').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id)));
+  }
+  function openOwed() {
+    const list = owing(); picked = new Set(list.length === 1 ? [list[0].id] : []); $('oweAcc').replaceChildren();
+    drawOwed(); if (list.length) $('oweAcc').value = list[0].account_id; $('oweDate').value = today(); $('oweSheet').classList.remove('hide');
+  }
+  $('oweGo').onclick = async () => {
+    const chosen = owing().filter(t => picked.has(t.id)), date = $('oweDate').value; if (!chosen.length) return;
+    if (!date || date < '2000-01-01') return void ($('oweMsg').textContent = 'Isi tanggal diterima.');
+    const income = ctx.db().categories.filter(c => c.kind === 'income'), cat = income.find(c => c.name === 'Incoming Transfer') || income[0]; $('oweGo').disabled = true;
+    try {
+      const pays = chosen.map(t => ({ id: crypto.randomUUID(), date, type: 'income', account_id: $('oweAcc').value, to_account_id: null, category_id: cat.id, vendor: t.vendor, note: 'Bayar ' + t.note.toLowerCase().slice(0, 1) + t.note.slice(1), amount: t.amount, tags: ['ganti', 'teman'] }));
+      await ctx.store().saveMany(pays);
+      for (const [i, t] of chosen.entries()) await ctx.store().save({ ...t, tags: t.tags.filter(x => x !== 'cair' && !x.startsWith('cair:')).concat('cair:' + pays[i].id) });
+      $('oweSheet').classList.add('hide'); ctx.refresh();
+      // Menghapus pembayarannya saja sudah cukup: bagiannya kembali menunggu
+      ctx.toast(`${rp(sum(chosen))} dari teman tercatat`, () => ctx.store().removeMany(pays.map(t => t.id)));
+    } catch (e) { $('oweMsg').textContent = 'Gagal menyimpan: ' + e.message; $('oweGo').disabled = false; }
+  };
+  $('oweClose').onclick = () => $('oweSheet').classList.add('hide');
+  $('oweSheet').onclick = ev => { if (ev.target === $('oweSheet')) $('oweSheet').classList.add('hide'); };
+  $('oweBtn').onclick = $('oweBanner').onclick = openOwed;
+  document.addEventListener('keydown', ev => { // hanya lembar ini yang ditutup, form di bawahnya tetap terbuka
+    const top = ['splitSheet', 'oweSheet'].map($).find(s => !s.classList.contains('hide'));
+    if (ev.key === 'Escape' && top) { ev.stopPropagation(); top.classList.add('hide'); }
+  }, true);
+  function renderBanner() {
+    const list = owing(); $('oweBanner').classList.toggle('hide', !list.length);
+    $('oweBanner').textContent = `👥 Teman belum bayar: ${rp(sum(list))} · ${list.length} orang`;
+  }
+  return { open, renderBanner };
+};

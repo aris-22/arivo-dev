@@ -67,6 +67,14 @@ window.Importer = function (ctx) {
   function select(rows, value, label, on) {
     const s = document.createElement('select'); s.append(...rows.map(([v, t]) => new Option(t, v))); s.value = value; s.setAttribute('aria-label', label); s.onchange = () => { on(s.value); keep(KEY, list); render(); }; return s;
   }
+  const take = gone => { list = list.filter(x => !gone.includes(x)); keep(KEY, list); render(); };
+  // Draf yang arah, nominal, dan tanggalnya (selisih maksimal 3 hari) sama dengan mutasi patungan
+  const near = (a, b) => Math.abs(Ledger.daysBetween(a, b)) <= 3;
+  function match(lines, date) {
+    const hit = [];
+    lines.forEach(l => { const x = list.find(d => !hit.includes(d) && d.server && d.account_id === l.account && d.amount === Math.abs(l.amount) && (d.type === 'income') === (l.amount > 0) && near(d.date, date)); if (x) hit.push(x); });
+    return hit;
+  }
   function total() {
     const n = list.filter(x => x.on).length;
     $('draftSave').textContent = `Simpan ${n} transaksi`; $('draftSave').disabled = !n;
@@ -106,6 +114,10 @@ window.Importer = function (ctx) {
         card.append(el('div', 'mute', 'Saran dari riwayat:'), row);
       }
       if (x.why) card.append(el('div', 'near', x.why));
+      const acts = el('div', 'searchRow draftActs'), act = (text, run) => { const b = el('button', 'mini', text); b.type = 'button'; b.onclick = run; acts.append(b); };
+      if (x.type === 'expense') act('👥 Patungan', () => { show(false); ctx.split({ draft: x, amount: x.amount, date: x.date, vendor: x.vendor, category_id: x.category_id, account_id: x.account_id }); });
+      if (!x.on) act('Buang draf ini', () => { if (x.server) ctx.discard([x.source]); take([x]); });
+      if (acts.children.length) card.append(acts);
       return card;
     }));
     $('draftList').scrollTop = top;
@@ -147,16 +159,21 @@ window.Importer = function (ctx) {
   };
   render();
   return {
+    match, take, put(drafts) { list = drafts.filter(x => !list.includes(x)).concat(list); keep(KEY, list); render(); },
     // Tab lain bisa sudah menyimpan atau membuang draf yang sama
     reload() { const now = load(KEY, []); if ($('draftSheet').classList.contains('hide') && JSON.stringify(now) !== JSON.stringify(list)) { list = now; render(); } },
     // Draf dari server (email bank); daftar server menggantikan draf server yang lama
     add(drafts) {
       const db = ctx.db(), taken = new Set();
       const old = new Map(list.filter(x => x.server).map(x => [x.source, x]));
+      // Mutasi asli patungan: catatannya sendiri memakai nominal lain, jadi dikenali lewat tag
+      const parts = db.transactions.flatMap(t => (t.tags || []).filter(k => k.startsWith('mutasi:')).map(k => ({ date: t.date, amount: Number(k.slice(7)) }))), usedPart = new Set();
       const fresh = drafts.map(x => {
         if (old.has(x.source)) return old.get(x.source); // pertahankan suntingan yang belum disimpan
         const dup = db.transactions.find(t => !t.demo && !taken.has(t) && t.date === x.date && t.amount === x.amount && (x.type === 'income' ? t.type === 'income' : t.type !== 'income'));
         if (dup) { taken.add(dup); x.on = false; x.why = 'Sepertinya sudah tercatat'; }
+        const part = !dup && parts.find(p => !usedPart.has(p) && p.amount === (x.type === 'income' ? x.amount : -x.amount) && near(p.date, x.date));
+        if (part) { usedPart.add(part); x.on = false; x.why = 'Bagian dari patungan yang sudah dicatat. Buang saja.'; }
         return x;
       });
       list = list.filter(x => !x.server).concat(fresh); keep(KEY, list); render();

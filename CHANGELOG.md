@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.11.0 (29 Des 2026)
+
+- Patungan: isi total dan bayaran tiap teman, lalu Arivo mencatat jatah Anda sebagai pengeluaran dan sisanya sebagai pindah uang antar akun, termasuk kembalian. Teman yang belum bayar muncul di Beranda. Draf bisa dibuang satu per satu.
+
 ## 1.10.8 (29 Des 2026)
 
 - Shortcut iPhone: rincian transaksi dari riwayat GoPay kini terbaca (bayar merchant, transfer ke orang, dan tarik tunai). Tarik tunai menjadi Transfer ke Cash, dan pesan transfer masuk ke catatan. Perlu `Code.gs` versi ini di Apps Script (Versi baru).

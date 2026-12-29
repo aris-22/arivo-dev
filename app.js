@@ -61,7 +61,7 @@
   const keepJson = (k, v) => { try { v ? localStorage.setItem(k, JSON.stringify(v)) : localStorage.removeItem(k); } catch (e) {} };
   const loadSync = () => loadJson('bukukas-sync');
   const FULL = 'Penyimpanan perangkat penuh, perubahan belum tersimpan di sini.';
-  let claims = { renderBanner() {} };
+  let claims = { renderBanner() {} }, split = { renderBanner() {} };
   let changed = null, checkDue = () => false, openCheck = null;
   let plan = null, ux = null, home = null, extra = null, txPage = null, assets = null, io = null, back = 'home';
   let db = { accounts: [], categories: [], transactions: [], bills: [], budgets: [], goals: [] }, type = 'expense', editing = null, store;
@@ -226,7 +226,10 @@
   // Centang talangan: pada pengeluaran "Diganti kantor", pada pemasukan "penggantian dari kantor"
   function claimFields() {
     $('claimWrap').classList.toggle('hide', type !== 'expense' && type !== 'income');
-    $('claimLabel').textContent = type === 'income' ? 'Ini penggantian dari kantor' : 'Diganti kantor';
+    const friend = !!editing && (editing.tags || []).includes('teman');
+    $('claimLabel').textContent = friend ? (type === 'income' ? 'Ini bayaran patungan dari teman' : 'Bagian teman (patungan)') : type === 'income' ? 'Ini penggantian dari kantor' : 'Diganti kantor';
+    $('claimPaidText').textContent = friend ? 'Sudah dibayar teman' : 'Sudah diganti (tidak masuk daftar menunggu)';
+    $('splitOpen').classList.toggle('hide', type !== 'expense' || !!editing);
     $('claimPaidWrap').classList.toggle('hide', !(type === 'expense' && $('claim').checked && editing));
   }
   function setType(t) {
@@ -244,7 +247,7 @@
 
   function claimTags() {
     const old = (editing && editing.tags) || [], rest = old.filter(x => x !== 'talangan' && x !== 'ganti' && x !== 'cair' && !x.startsWith('cair:'));
-    if (!$('claim').checked) return rest;
+    if (!$('claim').checked) return rest.filter(x => x !== 'teman');
     if (type === 'income') return rest.concat('ganti');
     if (type !== 'expense') return rest;
     if (!editing || !$('claimPaid').checked) return rest.concat('talangan');
@@ -282,7 +285,7 @@
       : t.type === 'adjust' ? 'Penyesuaian saldo' : t.type === 'save' ? `${t.amount < 0 ? 'Tarik dari' : 'Setor ke'} ${goalName(t.goal_id)}` : (t.vendor || name(db.categories, t.category_id));
     const fundAcc = Ledger.fundAccountId(db.goals);
     const fromFund = t.type === 'expense' && !!fundAcc && t.account_id === fundAcc;
-    const sub = [opt && opt.date === false ? '' : t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
+    const sub = [opt && opt.date === false ? '' : t.date.slice(8) + '/' + t.date.slice(5, 7), t.type === 'transfer' ? 'Transfer' : t.type === 'save' ? `Tabungan · ${acc}` : acc, name(db.categories, t.category_id), t.note, fromFund ? 'pakai Dana Darurat' : '', Ledger.isClaim(t) ? (t.tags.includes('teman') ? (t.type === 'income' ? 'Bayar patungan' : Ledger.friendPending(db.transactions).some(x => x.id === t.id) ? 'Teman: belum bayar' : 'Teman: sudah bayar') : t.type === 'income' ? 'Penggantian' : Ledger.pendingClaims(db.transactions).some(x => x.id === t.id) ? 'Talangan: menunggu' : 'Talangan: diganti') : ''].filter(Boolean).join(' · ');
     const row = el('div', 'row'), left = el('div');
     left.append(el('div', '', title), el('div', 'mute', sub));
     const minus = t.type === 'expense' || t.amount < 0;
@@ -304,7 +307,7 @@
       const head = el('div', 'accHead'); head.append(Brand.badge(a.name, true)); c.append(head, el('div', 'big', rp(bal[a.id]))); return c;
     }));
     plan.renderReminders();
-    claims.renderBanner();
+    claims.renderBanner(); split.renderBanner();
     home.render();
     txPage.render();
     assets.render();
@@ -882,6 +885,8 @@
     let added = true; try { added = !!localStorage.getItem('bukukas-emoney'); } catch (e) {}
     if (!added) ensureCard().then(() => localStorage.setItem('bukukas-emoney', '1')).catch(e => console.error(e));
     claims = Claims({ $, el, rp, today, dmy, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
+    split = Split({ $, el, rp, today, dmy, db: () => db, store: () => store, drafts: () => importer, leaveForm: () => { reset(); leaveForm(); }, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
+    $('splitOpen').onclick = () => split.open({ form: true, amount: Ledger.parseAmount($('amount').value.trim()) || 0, date: $('date').value, vendor: $('vendor').value.trim(), category_id: $('category').value, account_id: $('account').value });
     const check = Check({ $, el, rp, today, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
     checkDue = () => check.due(); openCheck = () => check.open(true);
     // ---- Sinkron Google Sheets ----
@@ -984,7 +989,7 @@
     setTimeout(syncNow, 300);
     Phone({ $, el, config: loadSync, online: () => syncNow() });
     const discard = sources => { if (sources.length && loadSync()) call('rejectDrafts', { sumber: sources }).catch(e => note('Gagal membuang draf di server: ' + e.message)); };
-    importer = Importer({ $, el, ensureCard, discard, db: () => db, store: () => store, history, refresh: () => render() });
+    importer = Importer({ $, el, ensureCard, discard, split: seed => split.open(seed), db: () => db, store: () => store, history, refresh: () => render() });
     $('login').classList.add('hide'); $('rMonth').value = thisPeriod(); show('home');
     if (damaged) ux.toast(loadSync() ? 'Data di perangkat ini rusak. Mengambil ulang dari Google Sheets.' : 'Data di perangkat ini rusak dan tidak terbaca. Pulihkan dari cadangan di Settings > Impor & ekspor data.', null, 15000);
     $('types').replaceChildren(...Object.entries(TYPES).filter(([t]) => t !== 'save').map(([t, label]) => {
