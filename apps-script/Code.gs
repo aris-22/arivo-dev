@@ -225,7 +225,7 @@ const minutes_ = t => /^\d\d:\d\d/.test(t) ? Number(t.slice(0, 2)) * 60 + Number
 // Transfer dari notifikasi (mis. GoPay ke BTN) dan email "transfer masuk" adalah uang yang sama
 function crossed_(list, d) {
   const near = x => x.tanggal === d.tanggal && Number(x.nominal) === Number(d.nominal) && Math.abs(minutes_(x.jam) - minutes_(d.jam)) <= 30;
-  const notif = x => /(^| )notif:/.test(x.sumber || ''), used = x => / \+ /.test(x.alasan || '');
+  const notif = x => /(^| )(notif|struk):/.test(x.sumber || ''), used = x => / \+ /.test(x.alasan || '');
   if (d.jenis === 'income') return list.find(x => x.jenis === 'transfer' && notif(x) && !used(x) && x.ke_akun === d.akun && near(x));
   if (d.jenis === 'transfer' && notif(d)) return list.find(x => x.jenis === 'income' && !used(x) && x.akun === d.ke_akun && near(x));
 }
@@ -350,17 +350,53 @@ function parseReceipt_(text, accounts) {
     id: id.find(x => ymd && x.indexOf(ymd) >= 0) || '' } : null; // awal ID transaksi memuat tanggal dan jam sampai detik
 }
 
+// Layar "Rincian Transaksi" Sea Bank. Tiap pihak ditulis sebagai nama, lalu "BANK: nomor rekening". Nomor rekening tidak disimpan.
+const BANK_NAMES = [[/sea\s?bank/i, 'seabank'], [/\bbtn\b|tabungan negara/i, 'btn'], [/\bbni\b|negara indonesia/i, 'bni'], [/\bjago\b/i, 'jago'], [/gopay/i, 'gopay'], [/shopee\s?pay/i, 'shopeepay'], [/mandiri/i, 'mandiri']];
+function parseSeaBank_(text, accounts) {
+  const lines = text.split(/\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), all = lines.join('\n');
+  if (!/rincian transaksi/i.test(all) || !/transaksi (selesai|berhasil|sukses)/i.test(all) || /\b(gagal|dibatalkan|diproses|pending)\b/i.test(all)) return null;
+  const label = /^(dari|ke)\b[\s:]*/i, sides = [];
+  lines.forEach((l, i) => {
+    const m = l.match(/([A-Za-z][A-Za-z .&()-]*?)\s*:\s*[\d*xX\s-]{6,}\d/);
+    if (!m) return;
+    let name = '';
+    // nama ada di atas baris rekening; ikon bisa terbaca sebagai satu huruf lepas
+    for (let k = i - 1; k >= 0 && k >= i - 3 && !name; k--) name = lines[k].replace(label, '').replace(/^(?:[^A-Z\s]\s+)+/, '').replace(/[^A-Za-z.)]+$/, '').trim();
+    const bank = BANK_NAMES.find(b => b[0].test(m[1]));
+    sides.push({ name: name.slice(0, 60), bank: bank ? bank[1] : '' });
+  });
+  const sum = all.match(new RegExp(AMT.replace('\\s?', '\\s*'), 'i')), nominal = sum && money_(sum[1]);
+  if (sides.length !== 2 || !nominal || !sides.some(s => s.bank === 'seabank')) return null;
+  const [from, to] = sides, own = key => accounts.find(a => flat_(a) === key) || '', sea = own('seabank') || 'Sea Bank';
+  const incoming = from.bank !== 'seabank', other = incoming ? from : to;
+  if (!other.name) return null;
+  const row = { akun: sea, ke_akun: '', kategori: incoming ? 'Incoming Transfer' : '', catatan: '', merchant: other.name, vendor: other.name, nominal, jenis: incoming ? 'income' : 'expense', alasan: '' };
+  if (flat_(from.name) === flat_(to.name)) { // nama sama: rekening sendiri
+    const mine = own(other.bank);
+    if (mine && mine !== sea) Object.assign(row, { jenis: 'transfer', akun: incoming ? mine : sea, ke_akun: incoming ? sea : mine, kategori: '', merchant: '', vendor: 'self', alasan: incoming ? 'Cek: mungkin sudah masuk dari email bank' : '' });
+    else row.alasan = 'Rekening sendiri? Ubah jadi Transfer dan pilih akunnya';
+  }
+  const fee = all.match(/biaya[^\n]*?(?:Rp|IDR)\s?([\d.,]*\d)/i);
+  if (fee && money_(fee[1])) row.alasan = 'Ada biaya transfer, cek nominalnya';
+  const at = when_((all.match(/\d{1,2}\s+[A-Za-z]{3}[a-z]*\s+20\d\d,?\s+\d\d:\d\d/) || [''])[0]);
+  if (!at) row.alasan = 'Cek tanggalnya';
+  return { row, tanggal: at ? at.tanggal : '', jam: at ? at.jam : '', id: ((all.match(/\b20\d{18,}/) || [''])[0]).slice(0, 25) };
+}
+
 function fromText_(text, now) {
   // Baris berisi kode rahasia tidak diproses (Shortcut juga berhenti sebelum mengirim bila ada kata OTP)
   const safe = text.split(/\n/).map(l => SECRET.test(l) ? '-' : l).join('\n');
   const state = state_(), accounts = state && state.accounts ? state.accounts.map(a => a.name) : [];
   const history = read_('transaksi').filter(r => r.merchant && !r.dihapus), rules = read_('aturan');
   const tanggal = ymd_(now), jam = Utilities.formatDate(now, 'Asia/Jakarta', 'HH:mm'), seen = {};
-  const bukti = parseReceipt_(safe, accounts);
+  const bukti = parseReceipt_(safe, accounts) || parseSeaBank_(safe, accounts);
   if (bukti) {
     const d = Object.assign(bukti.row, { tanggal: bukti.tanggal || tanggal, jam: bukti.jam || (bukti.tanggal ? '' : jam) });
     d.sumber = 'struk:' + (bukti.id || [d.tanggal, d.jam, d.nominal, flat_(d.vendor).slice(0, 30)].join(':'));
-    return { found: 1, added: addDrafts_([Object.assign(classify_(d, history, rules), { bank: 'NOTIF' })]) };
+    classify_(d, history, rules);
+    // Sudah dicatat manual? Draf tetap dibuat (bisa saja dua pembayaran), tapi diberi peringatan
+    if (read_('transaksi').some(r => !r.dihapus && r.tanggal === d.tanggal && r.akun === d.akun && r.jenis === d.jenis && Number(r.nominal) === d.nominal)) d.alasan = 'Mungkin sudah dicatat: nominal, akun, dan tanggalnya sama';
+    return { found: 1, added: addDrafts_([Object.assign(d, { bank: 'NOTIF' })]) };
   }
   const rows = parseNotif_(safe, accounts).map(d => {
     // Kunci anti-ganda: screenshot yang sama di hari yang sama tidak membuat draf baru

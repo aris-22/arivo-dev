@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.7 (29 Des 2026)
+
+- Shortcut iPhone: layar "Rincian Transaksi" Sea Bank kini juga menjadi draf, termasuk transfer antar rekening sendiri. Draf dari bukti bayar diberi peringatan bila transaksi yang sama mungkin sudah dicatat. Perlu `Code.gs` versi ini di Apps Script (Versi baru).
+
 ## 1.10.6 (29 Des 2026)
 
 - Shortcut iPhone: layar bukti bayar GoPay kini juga menjadi draf, dengan tanggal dan jam dari struknya. Pembayaran yang sama dari notifikasi dan bukti bayar tidak tercatat dua kali. Perlu `Code.gs` versi ini di Apps Script (Deploy > Manage deployments > New version).
