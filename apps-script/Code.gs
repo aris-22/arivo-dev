@@ -237,9 +237,13 @@ function twin_(list, d) {
 // Pembayaran yang sama bisa masuk dari notifikasi dan dari layar bukti bayar. Satu notifikasi hanya cocok dengan satu bukti.
 function samePay_(list, d) {
   const has = (x, k) => new RegExp('(^| )' + k + ':').test(x.sumber || ''), kind = has(d, 'struk') ? 'struk' : has(d, 'notif') ? 'notif' : '';
-  if (!kind || d.jenis !== 'expense') return;
+  if (!kind) return;
   const other = kind === 'struk' ? 'notif' : 'struk', name = x => flat_(x.merchant || x.vendor), a = name(d);
-  return list.find(x => { const b = name(x); return has(x, other) && !has(x, kind) && x.jenis === 'expense' && x.tanggal === d.tanggal && x.akun === d.akun && Number(x.nominal) === d.nominal && a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0); });
+  return list.find(x => {
+    if (!has(x, other) || has(x, kind) || x.jenis !== d.jenis || x.tanggal !== d.tanggal || x.akun !== d.akun || Number(x.nominal) !== d.nominal) return false;
+    if (d.jenis === 'transfer') return x.ke_akun === d.ke_akun;
+    const b = name(x); return a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0);
+  });
 }
 function addDrafts_(rows) {
   const drafts = read_('draf'), known = {};
@@ -331,23 +335,61 @@ function parseNotif_(text, accounts) {
   });
 }
 
-// Layar bukti bayar GoPay ("Berhasil bayar ke ..."). Tidak bergantung urutan baris, karena hasil baca layar bisa per kolom.
-function parseReceipt_(text, accounts) {
+// Layar GoPay: bukti sesaat setelah bayar ("Berhasil bayar ke ...") dan rincian dari riwayat (nominal, lalu nama merchant,
+// "Ditransfer ke ...", atau "Tarik tunai di ..."). Isi tabelnya boleh terbaca per baris atau per kolom.
+function parseGopay_(text, accounts) {
   const lines = text.split(/\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), all = lines.join('\n');
-  const at = lines.findIndex(l => /berhasil bayar ke\s+\S/i.test(l)), sum = lines.find(l => new RegExp('^' + AMT + '$', 'i').test(l));
-  if (at < 0 || !sum || !money_(sum) || /\b(gagal|dibatalkan|diproses|pending)\b/i.test(all)) return null;
-  let who = lines[at].replace(/^.*?berhasil bayar ke\s+/i, '');
-  const tail = /\s[-\u2013\u2014]\s*[^-\u2013\u2014]+$/; // " - DANA" di belakang nama adalah penyedia QRIS
-  if (!tail.test(who) && tail.test(lines[at + 1] || '')) who += ' ' + lines[at + 1];
-  who = who.replace(tail, '').replace(/\d{6,}/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const paid = lines.findIndex(l => /berhasil bayar ke\b/i.test(l));
+  const detail = /(rincian transaksi|detail pembayaran)/i.test(all) && /metode pembayaran/i.test(all) && /\b(selesai|sukses|berhasil)\b/i.test(all);
+  if ((paid < 0 && !detail) || /\b(gagal|dibatalkan|diproses|pending|dikembalikan)\b/i.test(all)) return null;
+  const clean = t => t.replace(/\d{6,}/g, '').replace(/^[^A-Za-z\d]+/, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  // nominal besar berdiri sendiri di barisnya; "Rp" bisa terbaca terpisah dari angkanya
+  let top = lines.findIndex(l => new RegExp('^\\W{0,3}' + AMT + '\\W{0,3}$', 'i').test(l)), head = top;
+  let nominal = top < 0 ? 0 : money_(lines[top].match(new RegExp(AMT, 'i'))[1]);
+  if (!nominal && (top = lines.findIndex((l, i) => /^(rp|idr)$/i.test(l) && /^\d[\d.,]*$/.test(lines[i + 1] || ''))) >= 0) { nominal = money_(lines[top + 1]); head = top + 1; }
+  if (!nominal) return null;
+  const row = { akun: accounts.find(a => flat_(a) === 'gopay') || 'GoPay', ke_akun: '', kategori: '', catatan: '', merchant: '', vendor: '', nominal, jenis: 'expense', alasan: '' };
+  const own = key => accounts.find(a => flat_(a) === key && a !== row.akun) || '';
+  const end = lines.findIndex(l => /^\W*(rincian transaksi|detail pembayaran)/i.test(l)), stop = end > head ? end : lines.length;
+  const title = paid >= 0 ? '' : lines[head + 1] || '';
+  let m;
+  if (paid >= 0) {
+    let who = lines[paid].replace(/^.*?berhasil bayar ke\s*/i, ''), next = paid + 1;
+    if (!who) who = lines[next++] || '';
+    const tail = /\s[-\u2013\u2014]\s*[^-\u2013\u2014]+$/; // " - DANA" di belakang nama adalah penyedia QRIS
+    if (!tail.test(who) && tail.test(lines[next] || '')) who += ' ' + lines[next];
+    row.vendor = clean(who.replace(tail, ''));
+  } else if ((m = title.match(/^\W*(?:ditransfer|transfer|dikirim|kirim uang) ke\s+(.+)/i))) {
+    const bank = lines[head + 2] || '', known = /[\d*]{3,}/.test(bank) && BANK_NAMES.find(b => b[0].test(bank)), mine = known && own(known[1]);
+    row.vendor = clean(m[1]);
+    row.catatan = lines.slice(head + (/[\d*]{3,}/.test(bank) ? 3 : 2), stop).map(l => l.replace(/^(?:[^A-Za-z]|\d)+/, '').trim()).filter(l => /[A-Za-z]{3}/.test(l)).join(' ').slice(0, 60);
+    if (mine) Object.assign(row, { jenis: 'transfer', ke_akun: mine, alasan: 'Cek: rekening sendiri? Kalau bukan, ubah jadi Pengeluaran' });
+  } else if (/tarik tunai/i.test(title)) {
+    const cash = own('cash') || own('tunai');
+    if (cash) Object.assign(row, { jenis: 'transfer', ke_akun: cash }); else row.alasan = 'Tarik tunai, ubah jadi Transfer';
+    row.vendor = clean(title);
+  } else if ((m = title.match(/^\W*(?:diterima|ditransfer|transfer|uang masuk) dari\s+(.+)/i))) {
+    Object.assign(row, { jenis: 'income', kategori: 'Incoming Transfer', vendor: clean(m[1]) });
+  } else {
+    row.vendor = clean(title);
+    if (/top ?up|isi saldo|cashback|refund|pengembalian/i.test(title)) Object.assign(row, { jenis: 'income', alasan: 'Cek jenisnya: top up atau uang masuk?' });
+    else if (!/merchant|acquirer/i.test(all)) row.alasan = 'Cek jenisnya: layar ini belum dikenal';
+  }
+  if (!/[A-Za-z]{2}/.test(row.vendor)) return null;
+  row.merchant = row.vendor;
+  if (row.jenis === 'transfer') Object.assign(row, { merchant: '', vendor: 'self' });
+  if (/pay ?later/i.test(all)) row.alasan = 'Dibayar dengan GoPayLater, cek akunnya';
+  if (/biaya (admin|transfer|layanan)/i.test(all) && !/gratis/i.test(all)) row.alasan = row.alasan || 'Mungkin ada biaya admin, cek nominalnya';
+  const rest = lines.slice(head + 1).join('\n'); // jam di pojok atas layar tidak ikut dibaca
   const day = all.match(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(20\d\d)\b/), month = day && MONTHS[day[2].toLowerCase()];
-  const time = all.match(/\b(\d{1,2})[:.](\d\d)\s*([AP])\.?M\b/i) || all.match(/\b([01]\d|2[0-3]):(\d\d)\b/);
+  const tanggal = month ? day[3] + '-' + pad_(month) + '-' + pad_(day[1]) : '';
+  const time = rest.match(/\b(\d{1,2})[:.](\d\d)\s*([AP])\.?M\b/i) || rest.match(/\b([01]\d|2[0-3]):(\d\d)\b/);
   const hour = time && (time[3] ? Number(time[1]) % 12 + (/p/i.test(time[3]) ? 12 : 0) : Number(time[1]));
-  const id = all.match(/\b\d{16}(?=[A-Za-z\d]*)/g) || [], ymd = month ? day[3] + pad_(month) + pad_(day[1]) : '';
-  const own = accounts.find(a => flat_(a) === 'gopay') || 'GoPay';
-  return who ? { row: { akun: own, ke_akun: '', kategori: '', catatan: '', merchant: who, vendor: who, nominal: money_(sum), jenis: 'expense', alasan: month ? '' : 'Cek tanggalnya' },
-    tanggal: month ? day[3] + '-' + pad_(month) + '-' + pad_(day[1]) : '', jam: time ? pad_(hour) + ':' + time[2] : '',
-    id: id.find(x => ymd && x.indexOf(ymd) >= 0) || '' } : null; // awal ID transaksi memuat tanggal dan jam sampai detik
+  if (!month) row.alasan = 'Cek tanggalnya';
+  // Awal ID transaksi memuat tanggal dan jam UTC sampai detik, jadi sebelum pukul 07.00 tanggalnya masih kemarin
+  const before = month ? new Date(Date.UTC(Number(day[3]), month - 1, Number(day[1]) - 1)).toISOString().slice(0, 10) : '';
+  const id = (all.match(/\b\d{16}/g) || []).find(x => month && [tanggal, before].some(t => x.indexOf(t.replace(/-/g, '')) === 2)) || '';
+  return { row, tanggal, jam: time ? pad_(hour) + ':' + time[2] : '', id };
 }
 
 // Layar "Rincian Transaksi" Sea Bank. Tiap pihak ditulis sebagai nama, lalu "BANK: nomor rekening". Nomor rekening tidak disimpan.
@@ -389,7 +431,7 @@ function fromText_(text, now) {
   const state = state_(), accounts = state && state.accounts ? state.accounts.map(a => a.name) : [];
   const history = read_('transaksi').filter(r => r.merchant && !r.dihapus), rules = read_('aturan');
   const tanggal = ymd_(now), jam = Utilities.formatDate(now, 'Asia/Jakarta', 'HH:mm'), seen = {};
-  const bukti = parseReceipt_(safe, accounts) || parseSeaBank_(safe, accounts);
+  const bukti = parseSeaBank_(safe, accounts) || parseGopay_(safe, accounts);
   if (bukti) {
     const d = Object.assign(bukti.row, { tanggal: bukti.tanggal || tanggal, jam: bukti.jam || (bukti.tanggal ? '' : jam) });
     d.sumber = 'struk:' + (bukti.id || [d.tanggal, d.jam, d.nominal, flat_(d.vendor).slice(0, 30)].join(':'));

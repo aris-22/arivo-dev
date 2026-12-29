@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.8 (29 Des 2026)
+
+- Shortcut iPhone: rincian transaksi dari riwayat GoPay kini terbaca (bayar merchant, transfer ke orang, dan tarik tunai). Tarik tunai menjadi Transfer ke Cash, dan pesan transfer masuk ke catatan. Perlu `Code.gs` versi ini di Apps Script (Versi baru).
+
 ## 1.10.7 (29 Des 2026)
 
 - Shortcut iPhone: layar "Rincian Transaksi" Sea Bank kini juga menjadi draf, termasuk transfer antar rekening sendiri. Draf dari bukti bayar diberi peringatan bila transaksi yang sama mungkin sudah dicatat. Perlu `Code.gs` versi ini di Apps Script (Versi baru).
