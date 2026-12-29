@@ -234,6 +234,13 @@ function twin_(list, d) {
   return list.find(x => x.jenis === 'income' && d.jenis === 'income' && x.akun === d.akun && x.tanggal === d.tanggal && Number(x.nominal) === d.nominal &&
     Math.abs(minutes_(x.jam) - minutes_(d.jam)) <= 10 && x.bank !== d.bank);
 }
+// Pembayaran yang sama bisa masuk dari notifikasi dan dari layar bukti bayar. Satu notifikasi hanya cocok dengan satu bukti.
+function samePay_(list, d) {
+  const has = (x, k) => new RegExp('(^| )' + k + ':').test(x.sumber || ''), kind = has(d, 'struk') ? 'struk' : has(d, 'notif') ? 'notif' : '';
+  if (!kind || d.jenis !== 'expense') return;
+  const other = kind === 'struk' ? 'notif' : 'struk', name = x => flat_(x.merchant || x.vendor), a = name(d);
+  return list.find(x => { const b = name(x); return has(x, other) && !has(x, kind) && x.jenis === 'expense' && x.tanggal === d.tanggal && x.akun === d.akun && Number(x.nominal) === d.nominal && a && b && (a.indexOf(b) === 0 || b.indexOf(a) === 0); });
+}
 function addDrafts_(rows) {
   const drafts = read_('draf'), known = {};
   drafts.concat(read_('transaksi')).forEach(r => String(r.sumber).split(' ').forEach(s => s && (known[s] = 1)));
@@ -243,6 +250,13 @@ function addDrafts_(rows) {
   rows.forEach(d => {
     d = Object.assign({ id: Utilities.getUuid(), status: 'baru', dibuat: new Date().toISOString() }, d, { nominal: Number(d.nominal) });
     if (!d.tanggal || !d.nominal || (d.sumber && known[d.sumber])) return;
+    const same = samePay_(drafts.concat(add), d);
+    if (same) {
+      same.sumber = (same.sumber + ' ' + d.sumber).trim();
+      if (same._row) write_('draf', same._row, same);
+      known[d.sumber] = 1;
+      return;
+    }
     const other = crossed_(drafts.concat(add), d);
     if (other) {
       const sources = (other.sumber + ' ' + d.sumber).trim();
@@ -317,12 +331,37 @@ function parseNotif_(text, accounts) {
   });
 }
 
+// Layar bukti bayar GoPay ("Berhasil bayar ke ..."). Tidak bergantung urutan baris, karena hasil baca layar bisa per kolom.
+function parseReceipt_(text, accounts) {
+  const lines = text.split(/\n/).map(s => s.replace(/\s+/g, ' ').trim()).filter(Boolean), all = lines.join('\n');
+  const at = lines.findIndex(l => /berhasil bayar ke\s+\S/i.test(l)), sum = lines.find(l => new RegExp('^' + AMT + '$', 'i').test(l));
+  if (at < 0 || !sum || !money_(sum) || /\b(gagal|dibatalkan|diproses|pending)\b/i.test(all)) return null;
+  let who = lines[at].replace(/^.*?berhasil bayar ke\s+/i, '');
+  const tail = /\s[-\u2013\u2014]\s*[^-\u2013\u2014]+$/; // " - DANA" di belakang nama adalah penyedia QRIS
+  if (!tail.test(who) && tail.test(lines[at + 1] || '')) who += ' ' + lines[at + 1];
+  who = who.replace(tail, '').replace(/\d{6,}/g, '').replace(/\s+/g, ' ').trim().slice(0, 60);
+  const day = all.match(/\b(\d{1,2})\s+([A-Za-z]{3})[a-z]*\s+(20\d\d)\b/), month = day && MONTHS[day[2].toLowerCase()];
+  const time = all.match(/\b(\d{1,2})[:.](\d\d)\s*([AP])\.?M\b/i) || all.match(/\b([01]\d|2[0-3]):(\d\d)\b/);
+  const hour = time && (time[3] ? Number(time[1]) % 12 + (/p/i.test(time[3]) ? 12 : 0) : Number(time[1]));
+  const id = all.match(/\b\d{16}(?=[A-Za-z\d]*)/g) || [], ymd = month ? day[3] + pad_(month) + pad_(day[1]) : '';
+  const own = accounts.find(a => flat_(a) === 'gopay') || 'GoPay';
+  return who ? { row: { akun: own, ke_akun: '', kategori: '', catatan: '', merchant: who, vendor: who, nominal: money_(sum), jenis: 'expense', alasan: month ? '' : 'Cek tanggalnya' },
+    tanggal: month ? day[3] + '-' + pad_(month) + '-' + pad_(day[1]) : '', jam: time ? pad_(hour) + ':' + time[2] : '',
+    id: id.find(x => ymd && x.indexOf(ymd) >= 0) || '' } : null; // awal ID transaksi memuat tanggal dan jam sampai detik
+}
+
 function fromText_(text, now) {
   // Baris berisi kode rahasia tidak diproses (Shortcut juga berhenti sebelum mengirim bila ada kata OTP)
   const safe = text.split(/\n/).map(l => SECRET.test(l) ? '-' : l).join('\n');
   const state = state_(), accounts = state && state.accounts ? state.accounts.map(a => a.name) : [];
   const history = read_('transaksi').filter(r => r.merchant && !r.dihapus), rules = read_('aturan');
   const tanggal = ymd_(now), jam = Utilities.formatDate(now, 'Asia/Jakarta', 'HH:mm'), seen = {};
+  const bukti = parseReceipt_(safe, accounts);
+  if (bukti) {
+    const d = Object.assign(bukti.row, { tanggal: bukti.tanggal || tanggal, jam: bukti.jam || (bukti.tanggal ? '' : jam) });
+    d.sumber = 'struk:' + (bukti.id || [d.tanggal, d.jam, d.nominal, flat_(d.vendor).slice(0, 30)].join(':'));
+    return { found: 1, added: addDrafts_([Object.assign(classify_(d, history, rules), { bank: 'NOTIF' })]) };
+  }
   const rows = parseNotif_(safe, accounts).map(d => {
     // Kunci anti-ganda: screenshot yang sama di hari yang sama tidak membuat draf baru
     const key = ['notif', tanggal, flat_(d.akun), d.nominal, flat_(d.vendor === 'self' ? d.ke_akun : d.vendor).slice(0, 30)].join(':');

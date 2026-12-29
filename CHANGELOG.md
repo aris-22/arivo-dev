@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.10.6 (29 Des 2026)
+
+- Shortcut iPhone: layar bukti bayar GoPay kini juga menjadi draf, dengan tanggal dan jam dari struknya. Pembayaran yang sama dari notifikasi dan bukti bayar tidak tercatat dua kali. Perlu `Code.gs` versi ini di Apps Script (Deploy > Manage deployments > New version).
+
 ## 1.10.5 (28 Des 2026)
 
 - Cek saldo mingguan: ada tombol "Lewati minggu ini", dan statusnya kini sama di semua perangkat yang tersinkron.

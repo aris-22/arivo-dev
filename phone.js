@@ -23,7 +23,7 @@ window.Phone = function (ctx) {
       step(5, 'Get Contents of URL', 'Cari "contents of url". Tempel alamat ini di kolom URL. Ketuk tanda panahnya: Method = POST, Request Body = File, File = Text (hasil langkah 4).', button('mini', 'Salin alamat', ev => copy(ev.target, cfg.url))),
       step(6, 'Show Notification', 'Cari "show notification". Hapus tulisan contohnya, ganti dengan variabel "Contents of URL". Beri nama shortcut "Catat Arivo", lalu simpan.'),
       step(7, 'Pasang ke ketuk punggung', 'Settings → Accessibility → Touch → Back Tap → Double Tap → Catat Arivo.'),
-      step(8, 'Coba', 'Tarik turun daftar notifikasi sampai notifikasi GoPay terlihat, ketuk punggung iPhone dua kali. Kalau diminta izin, pilih Always Allow. Drafnya muncul di tombol + setelah Arivo dibuka.'),
+      step(8, 'Coba', 'Buka layar bukti bayar GoPay ("Berhasil bayar ke …") atau tarik turun daftar notifikasi sampai notifikasi GoPay terlihat, lalu ketuk punggung iPhone dua kali. Kalau diminta izin, pilih Always Allow. Drafnya muncul di tombol + setelah Arivo dibuka.'),
       button('', 'Tes sambungan dari sini', async ev => {
         ev.target.disabled = true; msg.textContent = 'Mengecek…';
         try { const t = await (await fetch(cfg.url, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: 'arivo:' + cfg.key })).text(); msg.textContent = /tersambung/.test(t) ? '✅ Alamat dan kunci benar.' : /format/.test(t) ? 'Apps Script perlu versi baru.' : t.slice(0, 120); }
