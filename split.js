@@ -7,7 +7,7 @@ window.Split = function (ctx) {
   const labeled = (text, node) => { const l = el('label', '', text); l.append(node); return l; };
   const accountSelect = (value, run) => { const s = el('select'); s.append(...ctx.db().accounts.map(a => new Option(a.name, a.id))); s.value = value; s.onchange = () => run(s.value); return s; };
   const accountField = (text, value, run) => ctx.pilih.account(labeled(text, accountSelect(value, run)).querySelector('select'), text);
-  let friends = [], draft = null, even = true, fromForm = false;
+  let note = '', friends = [], draft = null, even = true, fromForm = false;
 
   // ---------- isi patungan
   const cash = () => (ctx.db().accounts.find(a => /^(cash|tunai)$/i.test(a.name)) || {}).id;
@@ -74,8 +74,13 @@ window.Split = function (ctx) {
     $('splitCat').replaceChildren(...cats.map(c => new Option(c.name, c.id)));
     $('splitCat').value = cats.some(c => c.id === seed.category_id) ? seed.category_id : '';
     $('splitAcc').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id))); $('splitAcc').value = seed.account_id || db.accounts[0].id; last = $('splitAcc').value;
-    friends = [friend()]; shareOut(); $('splitMsg').textContent = ''; $('splitEven').classList.add('hide');
-    drawFriends(); preview(); $('splitSheet').classList.remove('hide');
+    note = seed.note || ''; friends = seed.friends ? seed.friends.map(f => ({ ...friend(), ...f })) : [friend()]; shareOut(); $('splitMsg').textContent = ''; $('splitEven').classList.add('hide');
+    drawFriends(); preview(); if (!seed.quick) $('splitSheet').classList.remove('hide');
+  }
+  // Simpan langsung dari form catat; layarnya baru dibuka bila ada yang perlu diperiksa
+  async function quick(seed) {
+    open({ ...seed, quick: true }); let done = false; await save(false, () => { done = true; });
+    if (!done) $('splitSheet').classList.remove('hide');
   }
   const close = () => $('splitSheet').classList.add('hide');
   let last = '';
@@ -87,7 +92,7 @@ window.Split = function (ctx) {
   $('splitClose').onclick = close;
   $('splitSheet').onclick = ev => { if (ev.target === $('splitSheet')) close(); };
 
-  async function save(sure) {
+  async function save(sure, ok) {
     const say = text => { $('splitMsg').textContent = text; if (text) $('splitMsg').scrollIntoView({ block: 'nearest' }); }, total = num($('splitTotal').value), date = $('splitDate').value, people = values();
     if (!total) return say('Isi total yang dibayar.');
     if (!$('splitCat').value) return say('Pilih kategori dulu.');
@@ -101,7 +106,7 @@ window.Split = function (ctx) {
     const what = $('splitName').value.trim() || nameOf(ctx.db().categories, $('splitCat').value), who = people.map(f => f.name).join(', ');
     const make = o => ({ id: crypto.randomUUID(), date, to_account_id: null, category_id: null, vendor: '', ...o });
     const rows = [
-      ...(p.mine ? [make({ type: 'expense', account_id: $('splitAcc').value, category_id: $('splitCat').value, vendor: what, note: `Patungan dengan ${who}`, amount: p.mine, tags: ['patungan'] })] : []),
+      ...(p.mine ? [make({ type: 'expense', account_id: $('splitAcc').value, category_id: $('splitCat').value, vendor: what, note: `Patungan dengan ${who}${note ? `. ${note}` : ''}`, amount: p.mine, tags: ['patungan'] })] : []),
       ...p.moves.map(m => make({ type: 'transfer', account_id: m.from, to_account_id: m.to, note: `Patungan ${what}: ${m.names.join(', ')}`, amount: m.amount, tags: ['patungan'] })),
       ...p.owed.map(o => make({ type: 'expense', account_id: $('splitAcc').value, category_id: $('splitCat').value, vendor: o.name, note: `Patungan ${what}`, amount: o.amount, tags: ['talangan', 'teman'] }))];
     // Mutasi bank yang asli disimpan sebagai tag, supaya draf email yang datang belakangan dikenali
@@ -112,8 +117,8 @@ window.Split = function (ctx) {
     $('splitSave').disabled = $('splitDupGo').disabled = true;
     try {
       await ctx.store().saveMany(rows); ctx.drafts().take(drafts);
-      close(); if (fromForm) ctx.leaveForm(); ctx.refresh();
-      ctx.toast(`Patungan tersimpan · jatah Anda ${rp(p.mine)}`, async () => { await ctx.store().removeMany(rows.map(t => t.id)); ctx.drafts().put(drafts); });
+      if (ok) ok(); close(); if (fromForm) ctx.leaveForm(); ctx.refresh();
+      ctx.toast(`Patungan · jatah Anda ${rp(p.mine)}`, async () => { await ctx.store().removeMany(rows.map(t => t.id)); ctx.drafts().put(drafts); });
     } catch (e) { say('Gagal menyimpan: ' + e.message); }
     finally { $('splitSave').disabled = $('splitDupGo').disabled = false; }
   }
@@ -182,5 +187,5 @@ window.Split = function (ctx) {
     const list = Ledger.friendPending(ctx.db().transactions); $('oweBanner').classList.toggle('hide', !list.length);
     $('oweBanner').textContent = `👥 Teman belum bayar: ${rp(sum(list))} · ${list.length} orang`;
   }
-  return { open, renderBanner, pay: openOwed, paymentOf, settle };
+  return { quick, open, renderBanner, pay: openOwed, paymentOf, settle };
 };

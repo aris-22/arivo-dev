@@ -59,6 +59,7 @@ window.Pilih = function (ctx) {
     return [...(top && top.length ? [['Sering dipakai', top]] : []), ...m];
   };
 
+  const via = {}; // via[id select]: cara lain membuka daftarnya, mengembalikan true bila dipakai
   // ---------- memasang pemilih pada sebuah <select>
   // opts: none: opsi kosong ikut ditampilkan (misalnya "Semua akun"),
   // title, item(value, text), top(items) urutan tersering, field: satu baris saja, n: jumlah kotak, freq: tampilkan "Sering dipakai"
@@ -81,7 +82,7 @@ window.Pilih = function (ctx) {
       const more = () => open({ title: opts.title, search: opts.search, value, pick: choose, groups: byGroup(items, opts.freq ? top.filter(x => x.used).slice(0, 8) : null) });
       if (!opts.field) return tiles(box, top, value, opts.n || 4, choose, more);
       const cur = items.find(x => x.id === value), b = el('button', 'pickField'); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
-      if (cur) b.append(cur.icon()); b.append(el('span', '', cur ? cur.name : 'Pilih')); b.onclick = more;
+      if (cur) b.append(cur.icon()); b.append(el('span', '', cur ? cur.name : 'Pilih')); b.onclick = () => { if (!(via[sel.id] && via[sel.id]())) more(); };
       const had = box.contains(document.activeElement); box.replaceChildren(b); if (had) b.focus({ preventScroll: true });
     }
     new MutationObserver(draw).observe(sel, { childList: true, subtree: true });
@@ -90,5 +91,5 @@ window.Pilih = function (ctx) {
   const cat = id => { const c = ctx.db().categories.find(x => x.id === id); return c && catItem(c); };
   const acc = id => { const a = ctx.db().accounts.find(x => x.id === id); return a && accItem(a); };
   const account = (sel, title, none) => attach(sel, { title, search: 'Cari akun', field: true, none, item: acc }); // pilihan akun berlogo
-  return { account, open, tiles, attach, often, catItem, accItem, icon, cat, acc, touch };
+  return { via, account, open, tiles, attach, often, catItem, accItem, icon, cat, acc, touch };
 };

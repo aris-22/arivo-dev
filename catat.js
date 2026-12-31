@@ -26,8 +26,11 @@ window.Catat = function (ctx) {
   const choose = id => value => { $(id).value = value; $(id).dispatchEvent(new Event('change', { bubbles: true })); $('msg').textContent = ''; };
   const targets = () => ctx.db().accounts.filter(a => a.id !== $('account').value);
   const groups = () => [...$('category').querySelectorAll('optgroup')].map(g => [g.label, [...g.querySelectorAll('option')].map(o => P.cat(o.value)).filter(Boolean)]);
-  const allCats = () => { $('amount').blur(); P.open({ title: 'Semua kategori', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } }); };
-  const allTargets = () => P.open({ title: 'Transfer ke', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
+  const searchCats = () => { $('amount').blur(); P.open({ title: 'Semua kategori', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } }); };
+  const allCats = () => dek.open('cat') || searchCats();
+  const allTargets = () => dek.open('to') || P.open({ title: 'Transfer ke', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
+  const dek = Dek({ $, el, pilih: P, panel, rp: ctx.rp, db: ctx.db, today: ctx.today, type: ctx.type, editing: ctx.editing, split: ctx.split, choose, groups, targets, search: searchCats, sync: () => sync() });
+  P.via.account = () => dek.open('acc');
   const count = () => roomy.matches ? 9 : 4;
 
   // ---------- akun awal: BTN (bale), selain itu akun yang terakhir dipakai untuk jenis ini
@@ -50,13 +53,13 @@ window.Catat = function (ctx) {
   $('account').addEventListener('change', () => { ownAcc = true; if (!ctx.editing()) apart(); sync(); });
   $('to').addEventListener('change', () => sync());
   $('date').addEventListener('change', () => sync());
-  $('dateBox').onclick = () => { try { $('date').showPicker(); } catch (e) {} };
+  $('dateBox').onclick = ev => { if (dek.on()) { ev.preventDefault(); return void dek.open('date'); } try { $('date').showPicker(); } catch (e) {} };
 
   // ---------- menyamakan tampilan dengan isi form
   function dateText(d) {
     if (!d) return 'Pilih tanggal';
     const gap = Ledger.daysBetween(d, ctx.today());
-    return gap === 0 ? 'Hari ini' : gap === 1 ? 'Kemarin' : new Date(d + 'T00:00').toLocaleDateString('id-ID', { weekday: 'short', day: 'numeric', month: 'short', ...(d.slice(0, 4) !== ctx.today().slice(0, 4) ? { year: 'numeric' } : {}) });
+    return gap === 0 ? 'Hari ini' : gap === 1 ? 'Kemarin' : new Date(d + 'T00:00').toLocaleDateString('id-ID', { ...(dek.on() ? {} : { weekday: 'short' }), day: 'numeric', month: 'short', ...(d.slice(0, 4) !== ctx.today().slice(0, 4) ? { year: 'numeric' } : {}) });
   }
   // Catatan yang sama di tanggal yang sama: hanya info, karena belanja kembar (KRL pulang-pergi) memang wajar
   function twins(type, value) {
@@ -78,7 +81,8 @@ window.Catat = function (ctx) {
     const type = ctx.type(), old = ctx.editing(), raw = $('amount').value, value = Ledger.amountOf(raw), cat = type === 'expense' || type === 'income';
     showAmount();
     panel.classList.toggle('editing', !!old);
-    $('amtTip').textContent = type === 'adjust' ? (old ? 'Selisih penyesuaian' : 'Saldo sebenarnya sekarang') : raw ? '' : $('suggestWrap').classList.contains('hide') ? 'Ketik nominal' : 'Ketik nominal, atau pilih yang sering dicatat';
+    const info = dek.info(); $('amtTip').classList.toggle('info', !!info);
+    $('amtTip').textContent = info || (type === 'adjust' ? (old ? 'Selisih penyesuaian' : 'Saldo sebenarnya sekarang') : raw ? '' : $('suggestWrap').classList.contains('hide') ? 'Ketik nominal' : 'Ketik nominal, atau pilih yang sering dicatat');
     [...$('types').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.t === type));
     if (cat) P.tiles($('catTiles'), groups().flatMap(g => g[1]), $('category').value, count(), choose('category'), allCats);
     if (type === 'transfer') P.tiles($('toTiles'), targets().map(a => ({ ...P.accItem(a), name: 'ke ' + a.name })), $('to').value, count(), choose('to'), allTargets);
@@ -95,14 +99,15 @@ window.Catat = function (ctx) {
     // Bagian kedua disembunyikan saat tombolnya sempit (sebaris dengan tombol hitung)
     const [main, rest] = need ? (need === 'Isi saldo sebenarnya' ? ['Isi saldo', ' sebenarnya'] : [need, '']) : old ? ['Simpan', ' perubahan'] : adjust ? ['Sesuaikan', ' saldo ' + (acc ? acc.name : '')] : ['Simpan', ' ' + num(value)];
     $('saveBtn').replaceChildren(main, el('small', '', rest));
-    $('saveBtn').classList.toggle('idle', !!need);
+    $('saveBtn').classList.toggle('idle', !!need); dek.sync();
   }
   // ---------- papan ketik HP: form mengikuti ruang yang tersisa, jadi Simpan tetap terlihat
   const view = window.visualViewport, root = document.documentElement;
   function fitView() {
     const open = !!view && touch.matches && view.scale < 1.05 && innerHeight - view.height > 120;
-    panel.classList.toggle('kbd', open); const money = open && document.activeElement === $('amount'); panel.classList.toggle('money', money);
-    $('vendor').placeholder = money && slim.matches ? 'Deskripsi' : 'Opsional'; $('fee').placeholder = money && slim.matches ? 'Biaya admin' : 'Opsional';
+    if (dek.on()) dek.fit(open, open ? innerHeight - view.height : 0);
+    panel.classList.toggle('kbd', open && !dek.on()); const money = open && !dek.on() && document.activeElement === $('amount'); panel.classList.toggle('money', money);
+    $('vendor').placeholder = (money && slim.matches) || dek.on() ? 'Deskripsi' : 'Opsional'; $('fee').placeholder = (money && slim.matches) || dek.on() ? 'Biaya admin' : 'Opsional';
     if (open) { root.style.setProperty('--vt', view.offsetTop + 'px'); root.style.setProperty('--vh', view.height + 'px'); }
     else { root.style.removeProperty('--vt'); root.style.removeProperty('--vh'); }
   }
@@ -111,12 +116,12 @@ window.Catat = function (ctx) {
   // Tombol hitung hilang sedikit terlambat, supaya ketukan pertama ke kategori atau Simpan tidak meleset
   let hold = 0;
   $('amount').addEventListener('focus', () => { clearTimeout(hold); panel.classList.add('counting'); });
-  $('amount').addEventListener('blur', () => { clearTimeout(hold); hold = setTimeout(() => panel.classList.remove('counting'), 300); });
-  const mode = () => { panel.classList.toggle('touch', touch.matches); sync(); };
+  $('amount').addEventListener('blur', () => { clearTimeout(hold); hold = setTimeout(() => dek.on() || panel.classList.remove('counting'), 300); });
+  const mode = () => { panel.classList.toggle('touch', touch.matches); dek.mode(); fitView(); sync(); };
   [touch, slim, roomy].forEach(m => m.addEventListener('change', mode));
   // Dipanggil langsung dari ketukan, supaya iPhone mau membuka papan ketiknya
   const focus = () => { const a = $('amount'); a.focus({ preventScroll: true }); a.setSelectionRange(a.value.length, a.value.length); };
-  const reset = () => { ownAcc = false; };
+  const reset = () => { ownAcc = false; dek.reset(); };
   $('vendor').addEventListener('input', () => sync());
-  return { sync, defaults, reset, mode, focus, keepAccount: () => { ownAcc = true; } };
+  return { share: dek.share, splitHere: dek.toggleShare, sync, defaults, reset, mode, focus, keepAccount: () => { ownAcc = true; } };
 };

@@ -876,7 +876,7 @@
     pilih.attach($('budgetScope'), { title: 'Anggaran untuk', search: 'Cari kelompok atau kategori',
       item: (v, text) => { const kind = v.split(':')[0], c = kind === 'category' && db.categories.find(x => x.kind === 'expense' && x.name === text); return { id: v, name: text, group: kind === 'total' ? 'Semua' : kind === 'group' ? 'Per kelompok' : 'Per kategori', icon: () => kind === 'total' ? el('span', 'pickIcon', '💰') : pilih.icon(text, c ? c.grp : text) }; },
       top: list => { const n = spendGroups(); return [...list].sort((a, b) => (b.id === 'total:') - (a.id === 'total:') || (n[b.id] || 0) - (n[a.id] || 0)); } });
-    form = Catat({ $, el, pilih, today, db: () => db, type: () => type, editing: () => editing });
+    form = Catat({ $, el, rp, split: () => split, pilih, today, db: () => db, type: () => type, editing: () => editing });
     const hint = plan.hint; plan.hint = () => { hint(); form.sync(); };
     ux = UX({ $, el, rp, today, db: () => db, store: () => store, refresh: () => render(), show, fill: t => {
       show('add'); reset(); setType(t.type); $('date').value = t.date; $('account').value = t.account_id; $('vendor').value = t.vendor || '';
@@ -957,7 +957,7 @@
       if (!same) return void ($('msg').textContent = 'Ada perubahan yang belum disimpan. Ketuk Simpan dulu, lalu catat pembayarannya.');
       split.pay(t.id);
     };
-    $('splitOpen').onclick = () => split.open({ form: true, amount: Ledger.amountOf($('amount').value) || 0, date: $('date').value, vendor: $('vendor').value.trim(), category_id: $('category').value, account_id: $('account').value });
+    $('splitOpen').onclick = () => form.splitHere() || split.open({ note: $('note').value.trim(), form: true, amount: Ledger.amountOf($('amount').value) || 0, date: $('date').value, vendor: $('vendor').value.trim(), category_id: $('category').value, account_id: $('account').value });
     const check = Check({ $, el, rp, today, db: () => db, store: () => store, refresh: () => render(), toast: (t, undo) => ux.toast(t, undo) });
     checkDue = () => check.due(); openCheck = () => check.open(true);
     // ---- Sinkron Google Sheets ----
@@ -1130,6 +1130,8 @@
         t.category_id = found ? found.id : await store.addCategory({ name: newName, kind: type, grp: type === 'income' ? newName : 'Others', sort: 999 });
         $('newCat').value = '';
       }
+      const shared = !editing && type === 'expense' && form.share();
+      if (shared) { sureDate = ''; return await split.quick({ ...shared, amount: t.amount, category_id: t.category_id }); }
       const before = editing ? { ...editing } : null, had = new Set(db.transactions.map(x => x.id));
       await store.save(t);
       if (fee) {
@@ -1138,7 +1140,7 @@
       }
       const added = db.transactions.filter(x => !had.has(x.id)).map(x => x.id), kind = type;
       sureDate = ''; reset(); render(); leaveForm();
-      ux.toast(`${before ? 'Perubahan disimpan' : 'Tersimpan'} · ${rp(Math.abs(t.amount))}`,
+      ux.toast(`${before ? 'Perubahan disimpan' : 'Tersimpan'} · ${!before && kind === 'expense' && t.tags.includes('talangan') ? 'talangan ' : ''}${rp(Math.abs(t.amount))}`,
         before ? () => store.save(before) : async () => { for (const id of added) await store.remove(id); }, 0,
         before || kind === 'adjust' ? null : ['Catat lagi', () => { show('add'); reset(); setType(kind); $('date').value = t.date; $('account').value = t.account_id; form.keepAccount(); plan.hint(); form.focus(); }]); }
     catch (e) { $('msg').textContent = 'Gagal menyimpan: ' + e.message; }

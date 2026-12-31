@@ -1,5 +1,11 @@
 # Riwayat perubahan
 
+## 1.15.0 (31 Des 2026)
+
+- Form catat di HP: bagian atas diam, area papan ketik berganti isi. Ganti akun, tanggal, atau kategori cukup satu ketukan.
+- Tanggal dipilih dari kalender di dalam form, dengan tombol Hari ini dan Kemarin.
+- Catatan, Patungan, dan Diganti kantor ada di tombol ⋯. Patungan bagi rata bisa langsung dari form.
+
 ## 1.14.0 (31 Des 2026)
 
 - Form catat lebih lega: nominal besar tanpa kotak, yang sering dicatat ada di atas, kategori berupa ikon bulat, dan rincian jadi satu daftar.
