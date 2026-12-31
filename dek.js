@@ -3,7 +3,7 @@
 window.Dek = function (ctx) {
   const { $, el, pilih: P, panel, rp } = ctx;
   const touch = matchMedia('(pointer:coarse)'), fits = matchMedia('(max-width:719px) and (min-height:560px) and (orientation:portrait)');
-  const root = document.documentElement, box = $('zoneBody'), more = $('zoneMore'), TEXT = ['vendor', 'note'], KEY = 'arivo-kb';
+  const root = document.documentElement, box = $('zoneBody'), more = $('zoneMore'), TEXT = ['vendor', 'note'], KEY = 'arivo-kb2';
   let on = false, zone = 'more', own = false, month = '', share = null, live = 0;
   const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
   const typing = () => { const a = document.activeElement; return !!a && a.matches('input:not([type=checkbox]):not([type=date])') && panel.contains(a); };
@@ -12,9 +12,20 @@ window.Dek = function (ctx) {
   const moved = [[$('budgetHint'), () => $('amount').closest('.amtBox')], [panel.querySelector('.extras'), () => more], [$('friendPayWrap'), () => more], [panel.querySelector('.editRow'), () => more]]
     .map(([node, to]) => { const mark = document.createComment(''); node.before(mark); return { node, to, mark }; });
 
+  // ---------- tinggi layar tanpa papan ketik
+  // Safari ikut mengecilkan innerHeight saat papan ketik terbuka, jadi tinggi penuhnya diingat selama ada isian yang aktif.
+  let tall = 0, wide = 0;
+  function full() {
+    const a = document.activeElement, busy = !!a && a.matches('input:not([type=checkbox]),textarea'), now = Math.max(innerHeight, window.visualViewport ? visualViewport.height : 0);
+    if (innerWidth !== wide) { wide = innerWidth; tall = now; }
+    else if (now > tall || (!busy && now > tall - 120)) tall = now; // selisih besar tanpa isian aktif = papan ketik sedang turun
+    if (on) root.style.setProperty('--full', tall + 'px');
+    return tall;
+  }
+
   // ---------- tinggi area bawah = tinggi papan ketik angka yang terakhir terukur
   function saved() { let n = 0; try { n = Number(localStorage.getItem(KEY)); } catch (e) {} return n > 200 && n < 520 ? n : Math.max(screen.width, screen.height) >= 800 ? 346 : 304; }
-  const size = () => root.style.setProperty('--kb', Math.min(live || saved(), innerHeight - 300) + 'px');
+  const size = () => root.style.setProperty('--kb', Math.min(live || saved(), full() - 300) + 'px');
   function fit(open, height) {
     live = open ? height : 0;
     if (open && document.activeElement === $('amount')) try { localStorage.setItem(KEY, Math.round(height)); } catch (e) {}
@@ -128,13 +139,14 @@ window.Dek = function (ctx) {
   }
   function mode() {
     const want = touch.matches && fits.matches; if (want === on) return void (on && size());
+    if (on && typing() && innerWidth === wide) return; // tinggi berkurang karena papan ketik, bukan karena layar diputar
     on = want; panel.classList.toggle('deck', on); $('zone').classList.toggle('hide', !on); if (!on) share = null;
     moved.forEach(({ node, to, mark: m }) => on ? to().append(node) : m.after(node));
-    if (on) { $('vendor').removeAttribute('list'); size(); panel.classList.add('counting'); } else { $('vendor').setAttribute('list', 'vendors'); panel.classList.remove('counting', 'texting', 'noting'); root.style.removeProperty('--kb'); }
+    if (on) { $('vendor').removeAttribute('list'); size(); panel.classList.add('counting'); } else { $('vendor').setAttribute('list', 'vendors'); panel.classList.remove('counting', 'texting', 'noting'); root.style.removeProperty('--kb'); root.style.removeProperty('--full'); }
     TEXT.forEach(id => { $(id).setAttribute('autocorrect', on ? 'off' : 'on'); $(id).enterKeyHint = 'done'; });
     render(); mark();
   }
   [touch, fits].forEach(m => m.addEventListener('change', mode));
   const reset = () => { zone = 'more'; share = null; month = ''; if (typing()) { own = true; document.activeElement.blur(); own = false; } };
-  return { on: () => on, open, fit, sync, info, mode, reset, toggleShare, share: () => share && { ...seed(), friends: friends() } };
+  return { on: () => on, full, open, fit, sync, info, mode, reset, toggleShare, share: () => share && { ...seed(), friends: friends() } };
 };

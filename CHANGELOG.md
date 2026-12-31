@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.15.1 (31 Des 2026)
+
+- Form catat di HP: mengetuk Deskripsi atau Catatan tidak lagi menutupi kolom isian dan tombol Simpan.
+
 ## 1.15.0 (31 Des 2026)
 
 - Form catat di HP: bagian atas diam, area papan ketik berganti isi. Ganti akun, tanggal, atau kategori cukup satu ketukan.

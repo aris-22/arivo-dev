@@ -104,8 +104,8 @@ window.Catat = function (ctx) {
   // ---------- papan ketik HP: form mengikuti ruang yang tersisa, jadi Simpan tetap terlihat
   const view = window.visualViewport, root = document.documentElement;
   function fitView() {
-    const open = !!view && touch.matches && view.scale < 1.05 && innerHeight - view.height > 120;
-    if (dek.on()) dek.fit(open, open ? innerHeight - view.height : 0);
+    const open = !!view && touch.matches && view.scale < 1.05 && dek.full() - view.height > 120;
+    if (dek.on()) dek.fit(open, open ? dek.full() - view.height : 0);
     panel.classList.toggle('kbd', open && !dek.on()); const money = open && !dek.on() && document.activeElement === $('amount'); panel.classList.toggle('money', money);
     $('vendor').placeholder = (money && slim.matches) || dek.on() ? 'Deskripsi' : 'Opsional'; $('fee').placeholder = (money && slim.matches) || dek.on() ? 'Biaya admin' : 'Opsional';
     if (open) { root.style.setProperty('--vt', view.offsetTop + 'px'); root.style.setProperty('--vh', view.height + 'px'); }
