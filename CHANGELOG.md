@@ -1,5 +1,12 @@
 # Riwayat perubahan
 
+## 1.13.1 (31 Des 2026)
+
+- Form catat memakai papan ketik perangkat, jadi lebih ringkas dan muat satu layar. Tombol hitung (+ − × ÷ 000) muncul saat nominal diisi.
+- Tombol + pindah ke tengah menu di HP dan iPad tegak.
+- Di HP, halaman tidak lagi membesar saat tercubit atau diketuk dua kali.
+- Logo akun tidak lagi menutupi nama akun di iPhone.
+
 ## 1.13.0 (31 Des 2026)
 
 - Form catat baru: papan angka di HP dan iPad, dua kolom dengan keyboard di laptop, dan Simpan selalu terlihat. Nominal bisa dihitung, misalnya 25.000+20.000.

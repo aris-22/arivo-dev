@@ -1,30 +1,23 @@
-// Form catat: papan angka di layar sentuh, kategori tersering, akun terakhir dipakai, dan isi tombol Simpan.
+// Form catat: nominal memakai papan ketik perangkat, kategori tersering, akun terakhir dipakai, dan isi tombol Simpan.
 // Nilai tetap disimpan di #amount, #category, #account, #to, dan #date; berkas ini hanya mengatur tampilannya.
 window.Catat = function (ctx) {
   const { $, el } = ctx;
-  const touch = matchMedia('(pointer:coarse)'), roomy = matchMedia('(min-width:720px) and (min-height:600px)');
+  const touch = matchMedia('(pointer:coarse)'), slim = matchMedia('(max-width:719px)'), roomy = matchMedia('(min-width:720px) and (min-height:600px)');
   const panel = $('app').querySelector('.catat');
   const num = n => (n < 0 ? '-' : '') + 'Rp' + Math.abs(n).toLocaleString('id-ID');
   const hasMath = s => /\d[-+×÷]/.test(s);
   let ownAcc = false; // akun sudah dipilih sendiri, jangan ditimpa saat jenis diganti
 
-  // ---------- papan angka
+  // ---------- tombol hitung: papan angka HP tidak punya tanda hitung
   function press(key) {
-    const box = $('amount'); let s = box.value.replace(/\./g, '');
-    if (key === 'del') s = s.slice(0, -1);
-    else if (/[-+×÷]/.test(key)) { if (/\d/.test(s)) s = s.replace(/[-+×÷]$/, '') + key; else if (key === '-' && ctx.type() === 'adjust') s = '-'; }
-    else {
-      const tail = s.match(/\d*$/)[0];
-      if (tail.length + key.length > 12 || s.length > 30) return;
-      s = tail === '0' || !tail ? s.slice(0, s.length - tail.length) + (key === '000' ? '0' : key) : s + key;
-    }
-    box.value = Ledger.groupMath(s, 0).text;
+    const box = $('amount'), at = box.selectionStart === null ? box.value.length : box.selectionStart, end = box.selectionEnd === null ? at : box.selectionEnd, out = Ledger.groupMath(box.value.slice(0, at) + key + box.value.slice(end), at + key.length);
+    box.value = out.text; box.focus({ preventScroll: true }); box.setSelectionRange(out.pos, out.pos);
     box.dispatchEvent(new Event('input', { bubbles: true }));
   }
-  const NAMES = { del: 'Hapus satu angka', '+': 'Tambah', '-': 'Kurang', '×': 'Kali', '÷': 'Bagi' };
-  $('keys').replaceChildren(...['1', '2', '3', 'del', '4', '5', '6', '+', '7', '8', '9', '-', '000', '0', '÷', '×'].map(k => {
-    const b = el('button', NAMES[k] ? 'op' : '', k === 'del' ? '⌫' : k === '-' ? '−' : k); b.type = 'button';
-    if (NAMES[k]) b.setAttribute('aria-label', NAMES[k]);
+  const NAMES = { '+': 'Tambah', '-': 'Kurang', '×': 'Kali', '÷': 'Bagi', '000': 'Tambah tiga nol' };
+  $('ops').replaceChildren(...['+', '-', '×', '÷', '000'].map(k => {
+    const b = el('button', '', k === '-' ? '−' : k); b.type = 'button'; b.setAttribute('aria-label', NAMES[k]);
+    b.onmousedown = ev => ev.preventDefault(); // papan ketik tetap terbuka
     b.onclick = () => press(k); return b;
   }));
 
@@ -33,7 +26,7 @@ window.Catat = function (ctx) {
   const choose = id => value => { $(id).value = value; $(id).dispatchEvent(new Event('change', { bubbles: true })); $('msg').textContent = ''; };
   const targets = () => ctx.db().accounts.filter(a => a.id !== $('account').value);
   const groups = () => [...$('category').querySelectorAll('optgroup')].map(g => [g.label, [...g.querySelectorAll('option')].map(o => P.cat(o.value)).filter(Boolean)]);
-  const allCats = () => P.open({ title: 'Semua kategori', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } });
+  const allCats = () => { $('amount').blur(); P.open({ title: 'Semua kategori', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } }); };
   const allTargets = () => P.open({ title: 'Transfer ke', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
   const count = () => roomy.matches ? 7 : 3;
 
@@ -71,7 +64,6 @@ window.Catat = function (ctx) {
   }
   function sync() {
     const type = ctx.type(), old = ctx.editing(), raw = $('amount').value, value = Ledger.amountOf(raw), math = hasMath(raw), cat = type === 'expense' || type === 'income';
-    $('amtBig').textContent = num(value || 0); $('amtBig').classList.toggle('empty', !raw); $('amtBig').classList.toggle('longNum', $('amtBig').textContent.length > 13);
     $('amount').classList.toggle('math', math);
     $('amtCalc').textContent = math ? (value === null ? 'Belum bisa dihitung' : '= ' + num(value)) : '';
     [...$('types').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.t === type));
@@ -87,29 +79,33 @@ window.Catat = function (ctx) {
       $('adjBook').textContent = num(book); $('adjDiff').textContent = raw && value !== null ? (diff > 0 ? '+' : '') + num(diff) : '–';
     }
     twins(type, value);
-    const noteOn = !touch.matches || !!$('note').value || panel.classList.contains('noted');
-    $('noteWrap').classList.toggle('hide', !noteOn); $('noteChip').classList.toggle('hide', !touch.matches); $('noteChip').setAttribute('aria-pressed', noteOn);
+    const noteOn = !slim.matches || !!$('note').value || panel.classList.contains('noted');
+    $('noteWrap').classList.toggle('hide', !noteOn); $('noteChip').classList.toggle('hide', !slim.matches); $('noteChip').setAttribute('aria-pressed', noteOn);
     const need = adjust ? (!raw || value === null ? 'Isi saldo sebenarnya' : !diff ? 'Saldo sudah cocok' : '') : type !== 'adjust' && !(value > 0) ? 'Isi nominal' : cat && !old && !$('category').value ? 'Pilih kategori' : '';
     $('saveBtn').textContent = need || (old ? 'Simpan perubahan' : adjust ? 'Sesuaikan saldo ' + (acc ? acc.name : '') : 'Simpan ' + num(value));
     $('saveBtn').classList.toggle('idle', !!need);
   }
   $('noteChip').onclick = () => { const on = panel.classList.toggle('noted'); if (!on) $('note').value = ''; sync(); if (on) $('note').focus(); };
 
-  // ---------- layar sentuh memakai papan angka, laptop memakai keyboard
-  function mode() {
-    panel.classList.toggle('pad', touch.matches); panel.classList.toggle('kb', !touch.matches);
-    $('amount').setAttribute('inputmode', touch.matches ? 'none' : 'numeric'); sync();
+  // ---------- papan ketik HP: form mengikuti ruang yang tersisa, jadi Simpan tetap terlihat
+  const view = window.visualViewport, root = document.documentElement;
+  function fitView() {
+    const open = !!view && touch.matches && view.scale < 1.05 && innerHeight - view.height > 120;
+    panel.classList.toggle('kbd', open); panel.classList.toggle('money', open && document.activeElement === $('amount'));
+    if (open) { root.style.setProperty('--vt', view.offsetTop + 'px'); root.style.setProperty('--vh', view.height + 'px'); }
+    else { root.style.removeProperty('--vt'); root.style.removeProperty('--vh'); }
   }
-  touch.addEventListener('change', mode); roomy.addEventListener('change', sync);
-  // Papan ketik HP terbuka: papan angka disembunyikan dulu. Jeda singkat supaya ketukan ke Simpan tidak meleset.
-  let wait = 0;
-  const words = t => touch.matches && t.matches('#vendor,#note,#newCat,#fee');
-  panel.addEventListener('focusin', ev => { clearTimeout(wait); panel.classList.toggle('typing', words(ev.target)); });
-  panel.addEventListener('focusout', () => { clearTimeout(wait); wait = setTimeout(() => panel.classList.remove('typing'), 180); });
-  // Mengetuk nominal menutup papan ketik HP dan memunculkan papan angka lagi
-  panel.querySelector('.amtBox').addEventListener('click', () => { if (touch.matches && words(document.activeElement)) document.activeElement.blur(); });
-  new MutationObserver(() => { if (!$('app').classList.contains('hide') && !touch.matches && !ctx.editing()) setTimeout(() => $('amount').focus(), 0); }).observe($('app'), { attributes: true, attributeFilter: ['class'] });
-  const reset = () => { ownAcc = false; panel.classList.remove('noted', 'typing'); };
+  if (view) { view.addEventListener('resize', fitView); view.addEventListener('scroll', fitView); }
+  panel.addEventListener('focusin', fitView);
+  // Tombol hitung hilang sedikit terlambat, supaya ketukan pertama ke kategori atau Simpan tidak meleset
+  let hold = 0;
+  $('amount').addEventListener('focus', () => { clearTimeout(hold); panel.classList.add('counting'); });
+  $('amount').addEventListener('blur', () => { clearTimeout(hold); hold = setTimeout(() => panel.classList.remove('counting'), 300); });
+  const mode = () => { panel.classList.toggle('touch', touch.matches); sync(); };
+  [touch, slim, roomy].forEach(m => m.addEventListener('change', mode));
+  // Dipanggil langsung dari ketukan, supaya iPhone mau membuka papan ketiknya
+  const focus = () => { const a = $('amount'); a.focus({ preventScroll: true }); a.setSelectionRange(a.value.length, a.value.length); };
+  const reset = () => { ownAcc = false; panel.classList.remove('noted'); };
   $('vendor').addEventListener('input', () => sync());
-  return { sync, defaults, reset, mode, keepAccount: () => { ownAcc = true; } };
+  return { sync, defaults, reset, mode, focus, keepAccount: () => { ownAcc = true; } };
 };

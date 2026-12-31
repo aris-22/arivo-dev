@@ -494,7 +494,7 @@
     const some = calAll === d ? list : list.slice(0, 5), parts = [top, ...bills, ...some.map(t => txRow(t, { date: false }))];
     if (list.length > some.length) { const b = el('button', '', `Lihat ${list.length - some.length} lagi`); b.type = 'button'; b.onclick = () => { calAll = d; calDay(); }; parts.push(b); }
     if (!list.length && !bills.length) parts.push(el('p', 'mute', d > today() ? 'Belum ada tagihan di tanggal ini.' : 'Tidak ada catatan di tanggal ini.'));
-    if (d <= today()) { const b = el('button', '', d === today() ? '+ Catat hari ini' : `+ Catat di ${dmy(d)}`); b.type = 'button'; b.id = 'calAdd'; b.onclick = () => { show('add'); reset(); setType('expense'); $('date').value = d; plan.hint(); }; parts.push(b); }
+    if (d <= today()) { const b = el('button', '', d === today() ? '+ Catat hari ini' : `+ Catat di ${dmy(d)}`); b.type = 'button'; b.id = 'calAdd'; b.onclick = () => { show('add'); reset(); setType('expense'); $('date').value = d; plan.hint(); form.focus(); }; parts.push(b); }
     box.replaceChildren(...parts);
   }
 
@@ -927,9 +927,9 @@
     // Form yang tertutup sebelum disimpan dilanjutkan, bukan dikosongkan
     Shell({ $, pick: kind => {
       const unsaved = !editing && ['amount', 'vendor', 'note'].some(id => $(id).value.trim()); show('add');
-      if (!unsaved) { reset(); return void setType(kind); }
+      if (!unsaved) { reset(); setType(kind); return void form.focus(); }
       if ($('date').value === formDay) $('date').value = today();
-      formDay = today(); plan.hint(); ux.toast('Isian terakhir dilanjutkan', null, 5000, ['Kosongkan', () => { reset(); setType(kind); }]);
+      formDay = today(); plan.hint(); ux.toast('Isian terakhir dilanjutkan', null, 5000, ['Kosongkan', () => { reset(); setType(kind); form.focus(); }]); form.focus();
     } });
     txPage = TxPage({ pilih, $, el, rp, today, cut, db: () => db, row: txRow, exportCsv: rows => io.exportRows(rows), markPaid: list => claims.markPaid(list), remove: list => ux.remove(list) });
     assets = Assets({ $, el, rp, today, cut, db: () => db, store: () => store, refresh: () => render(), openAccount: id => openHistory({ account: id, range: 'all' }),
@@ -1142,7 +1142,7 @@
       sureDate = ''; reset(); render(); leaveForm();
       ux.toast(`${before ? 'Perubahan disimpan' : 'Tersimpan'} · ${rp(Math.abs(t.amount))}`,
         before ? () => store.save(before) : async () => { for (const id of added) await store.remove(id); }, 0,
-        before || kind === 'adjust' ? null : ['Catat lagi', () => { show('add'); reset(); setType(kind); $('date').value = t.date; $('account').value = t.account_id; form.keepAccount(); plan.hint(); }]); }
+        before || kind === 'adjust' ? null : ['Catat lagi', () => { show('add'); reset(); setType(kind); $('date').value = t.date; $('account').value = t.account_id; form.keepAccount(); plan.hint(); form.focus(); }]); }
     catch (e) { $('msg').textContent = 'Gagal menyimpan: ' + e.message; }
     finally { btn.disabled = false; }
   };
