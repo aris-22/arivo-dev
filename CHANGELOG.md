@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.13.3 (31 Des 2026)
+
+- Di iPad, halaman juga tidak lagi membesar saat tercubit atau diketuk dua kali.
+
 ## 1.13.2 (31 Des 2026)
 
 - Filter di History menjadi pop-up, dengan pilihan kategori yang sama seperti di form.
