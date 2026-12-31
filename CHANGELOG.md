@@ -1,5 +1,9 @@
 # Riwayat perubahan
 
+## 1.13.4 (31 Des 2026)
+
+- Form catat selalu mulai dari akun BTN. Bila akun itu tidak ada, dipakai akun yang terakhir digunakan.
+
 ## 1.13.3 (31 Des 2026)
 
 - Di iPad, halaman juga tidak lagi membesar saat tercubit atau diketuk dua kali.

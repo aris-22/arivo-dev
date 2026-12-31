@@ -30,7 +30,8 @@ window.Catat = function (ctx) {
   const allTargets = () => P.open({ title: 'Transfer ke', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
   const count = () => roomy.matches ? 7 : 3;
 
-  // ---------- akun yang terakhir dipakai untuk jenis ini
+  // ---------- akun awal: BTN (bale), selain itu akun yang terakhir dipakai untuk jenis ini
+  const mainAcc = () => { const list = ctx.db().accounts; return list.find(a => /\bbtn\b/i.test(a.name)) || list.find(a => /\bbale\b/i.test(a.name)); };
   function lastOf(kind) {
     let hit = null;
     ctx.db().transactions.forEach(t => { if (t.type === kind && !(t.tags || []).includes('teman') && t.date <= ctx.today() && (!hit || t.date >= hit.date)) hit = t; });
@@ -39,7 +40,9 @@ window.Catat = function (ctx) {
   function defaults() {
     if (ctx.editing()) return;
     const has = id => ctx.db().accounts.some(a => a.id === id), kind = ctx.type(), last = lastOf(kind === 'adjust' ? 'expense' : kind);
-    if (last && !ownAcc && has(last.account_id)) $('account').value = last.account_id;
+    const main = mainAcc();
+    if (!ownAcc && main) $('account').value = main.id;
+    else if (last && !ownAcc && has(last.account_id)) $('account').value = last.account_id;
     if (kind === 'transfer' && last && has(last.to_account_id)) $('to').value = last.to_account_id;
     apart();
   }
