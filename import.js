@@ -96,7 +96,7 @@ window.Importer = function (ctx) {
       }));
       const accounts = db.accounts.map(a => [a.id, a.name]);
       const low = el('div', 'searchRow');
-      low.append(select(accounts, x.account_id, 'Akun', v => x.account_id = v), ...(x.type === 'transfer' ? [select(accounts, x.to_account_id, 'Ke akun', v => x.to_account_id = v)] : []));
+      low.append(ctx.pilih.account(select(accounts, x.account_id, 'Akun', v => x.account_id = v), 'Akun'), ...(x.type === 'transfer' ? [ctx.pilih.account(select(accounts, x.to_account_id, 'Ke akun', v => x.to_account_id = v), 'Ke akun')] : []));
       card.append(top, mid, low);
       if (x.type !== 'transfer') card.append(ctx.pilih.attach(select(db.categories.filter(c => c.kind === x.type && (!c.hidden || c.id === x.category_id)).map(c => [c.id, c.name]), x.category_id, 'Kategori', v => x.category_id = v),
         { title: 'Kategori', item: ctx.pilih.cat, freq: true, top: rows => ctx.pilih.often(rows, t => t.type === x.type ? 1 : 0) }));

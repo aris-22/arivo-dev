@@ -28,7 +28,7 @@ window.Catat = function (ctx) {
   const groups = () => [...$('category').querySelectorAll('optgroup')].map(g => [g.label, [...g.querySelectorAll('option')].map(o => P.cat(o.value)).filter(Boolean)]);
   const allCats = () => { $('amount').blur(); P.open({ title: 'Semua kategori', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } }); };
   const allTargets = () => P.open({ title: 'Transfer ke', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
-  const count = () => roomy.matches ? 7 : 3;
+  const count = () => roomy.matches ? 9 : 4;
 
   // ---------- akun awal: BTN (bale), selain itu akun yang terakhir dipakai untuk jenis ini
   const mainAcc = () => { const list = ctx.db().accounts; return list.find(a => /\bbtn\b/i.test(a.name)) || list.find(a => /\bbale\b/i.test(a.name)); };
@@ -65,15 +65,24 @@ window.Catat = function (ctx) {
     const same = ctx.db().transactions.filter(t => t.type === type && t.amount === value && t.date === $('date').value && (v ? (t.vendor || '').toLowerCase() === v : t.category_id === c));
     if (same.length) $('budgetHint').append(el('div', 'mute twin', `ℹ️ ${same[0].vendor || (ctx.db().categories.find(x => x.id === c) || {}).name} ${num(value)} sudah tercatat${same.length > 1 ? ` ${same.length} kali` : ''} di tanggal ini`));
   }
+  // Lebar kolom mengikuti isinya; saat menghitung, hasilnya yang tampil besar
+  function showAmount() {
+    const raw = $('amount').value, math = hasMath(raw), part = math ? Ledger.amountOf(raw.replace(/[-+×÷]+$/, '')) : null, box = $('amount').closest('.amtBox');
+    $('amtSize').textContent = raw || '0'; box.classList.toggle('math', math);
+    const big = math ? (part === null ? '–' : Math.abs(part).toLocaleString('id-ID')) : raw; box.classList.toggle('long', big.length > 9);
+    $('amtCalc').replaceChildren(...(math ? [el('small', '', part < 0 ? '-Rp' : 'Rp'), big] : []));
+  }
+  $('amount').addEventListener('input', showAmount);
+  $('amount').closest('.amtBox').addEventListener('click', ev => { if (!ev.target.closest('button,input')) focus(); });
   function sync() {
-    const type = ctx.type(), old = ctx.editing(), raw = $('amount').value, value = Ledger.amountOf(raw), math = hasMath(raw), cat = type === 'expense' || type === 'income';
-    $('amount').classList.toggle('math', math);
-    $('amtCalc').textContent = math ? (value === null ? 'Belum bisa dihitung' : '= ' + num(value)) : '';
+    const type = ctx.type(), old = ctx.editing(), raw = $('amount').value, value = Ledger.amountOf(raw), cat = type === 'expense' || type === 'income';
+    showAmount();
+    panel.classList.toggle('editing', !!old);
+    $('amtTip').textContent = type === 'adjust' ? (old ? 'Selisih penyesuaian' : 'Saldo sebenarnya sekarang') : raw ? '' : $('suggestWrap').classList.contains('hide') ? 'Ketik nominal' : 'Ketik nominal, atau pilih yang sering dicatat';
     [...$('types').children].forEach(b => b.setAttribute('aria-pressed', b.dataset.t === type));
     if (cat) P.tiles($('catTiles'), groups().flatMap(g => g[1]), $('category').value, count(), choose('category'), allCats);
     if (type === 'transfer') P.tiles($('toTiles'), targets().map(a => ({ ...P.accItem(a), name: 'ke ' + a.name })), $('to').value, count(), choose('to'), allTargets);
     const acc = ctx.db().accounts.find(a => a.id === $('account').value);
-    $('accBadge').replaceChildren(...(acc ? [Brand.badge(acc.name, true)] : []));
     $('dateText').textContent = dateText($('date').value);
     const adjust = type === 'adjust' && !old; $('adjBox').classList.toggle('hide', !adjust);
     let diff = 0;
@@ -82,19 +91,18 @@ window.Catat = function (ctx) {
       $('adjBook').textContent = num(book); $('adjDiff').textContent = raw && value !== null ? (diff > 0 ? '+' : '') + num(diff) : '–';
     }
     twins(type, value);
-    const noteOn = !slim.matches || !!$('note').value || panel.classList.contains('noted');
-    $('noteWrap').classList.toggle('hide', !noteOn); $('noteChip').classList.toggle('hide', !slim.matches); $('noteChip').setAttribute('aria-pressed', noteOn);
     const need = adjust ? (!raw || value === null ? 'Isi saldo sebenarnya' : !diff ? 'Saldo sudah cocok' : '') : type !== 'adjust' && !(value > 0) ? 'Isi nominal' : cat && !old && !$('category').value ? 'Pilih kategori' : '';
-    $('saveBtn').textContent = need || (old ? 'Simpan perubahan' : adjust ? 'Sesuaikan saldo ' + (acc ? acc.name : '') : 'Simpan ' + num(value));
+    // Bagian kedua disembunyikan saat tombolnya sempit (sebaris dengan tombol hitung)
+    const [main, rest] = need ? (need === 'Isi saldo sebenarnya' ? ['Isi saldo', ' sebenarnya'] : [need, '']) : old ? ['Simpan', ' perubahan'] : adjust ? ['Sesuaikan', ' saldo ' + (acc ? acc.name : '')] : ['Simpan', ' ' + num(value)];
+    $('saveBtn').replaceChildren(main, el('small', '', rest));
     $('saveBtn').classList.toggle('idle', !!need);
   }
-  $('noteChip').onclick = () => { const on = panel.classList.toggle('noted'); if (!on) $('note').value = ''; sync(); if (on) $('note').focus(); };
-
   // ---------- papan ketik HP: form mengikuti ruang yang tersisa, jadi Simpan tetap terlihat
   const view = window.visualViewport, root = document.documentElement;
   function fitView() {
     const open = !!view && touch.matches && view.scale < 1.05 && innerHeight - view.height > 120;
-    panel.classList.toggle('kbd', open); panel.classList.toggle('money', open && document.activeElement === $('amount'));
+    panel.classList.toggle('kbd', open); const money = open && document.activeElement === $('amount'); panel.classList.toggle('money', money);
+    $('vendor').placeholder = money && slim.matches ? 'Deskripsi' : 'Opsional'; $('fee').placeholder = money && slim.matches ? 'Biaya admin' : 'Opsional';
     if (open) { root.style.setProperty('--vt', view.offsetTop + 'px'); root.style.setProperty('--vh', view.height + 'px'); }
     else { root.style.removeProperty('--vt'); root.style.removeProperty('--vh'); }
   }
@@ -108,7 +116,7 @@ window.Catat = function (ctx) {
   [touch, slim, roomy].forEach(m => m.addEventListener('change', mode));
   // Dipanggil langsung dari ketukan, supaya iPhone mau membuka papan ketiknya
   const focus = () => { const a = $('amount'); a.focus({ preventScroll: true }); a.setSelectionRange(a.value.length, a.value.length); };
-  const reset = () => { ownAcc = false; panel.classList.remove('noted'); };
+  const reset = () => { ownAcc = false; };
   $('vendor').addEventListener('input', () => sync());
   return { sync, defaults, reset, mode, focus, keepAccount: () => { ownAcc = true; } };
 };

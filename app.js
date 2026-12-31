@@ -199,8 +199,8 @@
   };
   function suggest() {
     const box = $('suggest'), q = $('vendor').value.trim().toLowerCase(), typed = Ledger.amountOf($('amount').value);
-    const groups = new Map();
-    if (!editing && (type === 'expense' || type === 'income')) history().filter(t => t.type === type && t.vendor && t.vendor.toLowerCase().includes(q)).forEach(t => {
+    const groups = new Map(), rows = !editing && (type === 'expense' || type === 'income') ? history().filter(t => t.type === type && t.vendor) : [], near = rows.filter(t => t.vendor.toLowerCase().includes(q));
+    (near.length ? near : rows).forEach(t => { // nama baru: tetap tampilkan yang tersering, supaya form tidak melompat
       const key = t.vendor.toLowerCase() + '|' + t.category_id;
       if (!groups.has(key)) groups.set(key, []);
       groups.get(key).push(t);
@@ -216,7 +216,7 @@
     }).sort((a, b) => b.score - a.score || b.last.date.localeCompare(a.last.date)).slice(0, 6);
     box.replaceChildren(...list.map(({ last, amount }) => {
       const c = db.categories.find(x => x.id === last.category_id) || {}, b = el('button', 'chip');
-      b.type = 'button'; b.append(el('span', '', `${Charts.icon(c.name, c.grp)} ${last.vendor}`), el('span', 'mute', rp(amount)));
+      b.type = 'button'; b.append(el('span', '', `${Charts.icon(c.name, c.grp)} ${last.vendor}`), el('span', 'mute', amount.toLocaleString('id-ID')));
       b.onclick = () => {
         $('vendor').value = last.vendor; $('category').value = last.category_id; $('newCatLabel').classList.add('hide');
         if (db.accounts.some(a => a.id === last.account_id)) $('account').value = last.account_id;
@@ -278,7 +278,7 @@
     $('date').value = formDay = today(); $('formTitle').textContent = 'New Transaction';
     $('del').classList.add('hide'); $('cancel').classList.add('hide');
     [...$('types').children].forEach(b => b.disabled = false);
-    $('feeWrap').classList.remove('hide');
+    $('feeWrap').classList.remove('gone');
     setType(type === 'adjust' ? 'expense' : type);
   }
 
@@ -290,7 +290,7 @@
     $('amount').value = (t.type === 'save' ? Math.abs(t.amount) : t.amount).toLocaleString('id-ID');
     if (t.type === 'save') { $('goal').value = t.goal_id || ''; $('saveDir').value = t.amount < 0 ? 'out' : 'in'; }
     $('claim').checked = Ledger.isClaim(t); $('claimPaid').checked = t.type === 'expense' && Ledger.isClaim(t) && !Ledger.pendingClaims(db.transactions).some(x => x.id === t.id); claimFields();
-    $('feeWrap').classList.add('hide'); plan.hint(); if (t.type === 'adjust') $('amtLabel').textContent = 'Selisih penyesuaian (Rp)';
+    $('feeWrap').classList.add('gone'); plan.hint(); if (t.type === 'adjust') $('amtLabel').textContent = 'Selisih penyesuaian (Rp)';
     [...$('types').children].forEach(b => b.disabled = true);
     $('formTitle').textContent = 'Edit Transaction'; $('del').classList.remove('hide'); $('cancel').classList.remove('hide');
   }
@@ -869,6 +869,7 @@
       } });
     plan.fillScopes();
     pilih = Pilih({ $, el, db: () => db });
+    [['account', 'Akun'], ['splitAcc', 'Anda bayar dari'], ['oweAcc', 'Masuk ke'], ['claimAccount', 'Diterima di'], ['billAcc', 'Dibayar dari'], ['goalAccount', 'Ikuti saldo akun'], ['ioAccount', 'Akun'], ['fAccount', 'Filter akun', true]].forEach(([id, title, none]) => pilih.account($(id), title, none));
     // Tagihan: yang tersering dari catatan pembayaran tagihan, lalu kelompok tagihan
     pilih.attach($('billCat'), { title: 'Kategori tagihan', item: pilih.cat, freq: true, top: list => pilih.often(list, t => t.type !== 'expense' ? 0 : t.bill_id ? 1000 : (db.categories.find(c => c.id === t.category_id) || {}).grp === 'Bills & Utilities' ? 100 : .001, x => x.group === 'Bills & Utilities' ? 50 : 0) });
     const spendGroups = () => { const n = {}; db.transactions.forEach(t => { const c = t.type === 'expense' && db.categories.find(x => x.id === t.category_id); if (c) n['group:' + c.grp] = (n['group:' + c.grp] || 0) + 1; }); return n; };

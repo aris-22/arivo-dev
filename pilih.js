@@ -60,7 +60,8 @@ window.Pilih = function (ctx) {
   };
 
   // ---------- memasang pemilih pada sebuah <select>
-  // opts: title, item(value, text), top(items) urutan tersering, field: satu baris saja, n: jumlah kotak, freq: tampilkan "Sering dipakai"
+  // opts: none: opsi kosong ikut ditampilkan (misalnya "Semua akun"),
+  // title, item(value, text), top(items) urutan tersering, field: satu baris saja, n: jumlah kotak, freq: tampilkan "Sering dipakai"
   function attach(sel, opts) {
     const label = sel.closest('label'), box = el('div', opts.field ? 'pickOne' : 'pickTiles');
     let host = label;
@@ -73,12 +74,12 @@ window.Pilih = function (ctx) {
     sel.classList.add('off'); sel.tabIndex = -1; sel.setAttribute('aria-hidden', 'true');
     const native = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value');
     Object.defineProperty(sel, 'value', { configurable: true, get() { return native.get.call(sel); }, set(v) { native.set.call(sel, v); draw(); } });
-    const choose = id => { sel.value = id; sel.dispatchEvent(new Event('change', { bubbles: true })); draw(); };
+    const choose = id => { sel.value = id; sel.dispatchEvent(new Event('input', { bubbles: true })); sel.dispatchEvent(new Event('change', { bubbles: true })); draw(); };
     function draw() {
-      const items = [...sel.options].filter(o => o.value).map(o => opts.item(o.value, o.text)).filter(Boolean), value = native.get.call(sel);
+      const items = [...sel.options].filter(o => o.value || opts.none).map(o => o.value ? opts.item(o.value, o.text) : { id: '', name: o.text, group: '', icon: () => el('span', 'pickIcon', '⋯') }).filter(Boolean), value = native.get.call(sel);
       const top = opts.top ? opts.top(items) : items;
       const more = () => open({ title: opts.title, search: opts.search, value, pick: choose, groups: byGroup(items, opts.freq ? top.filter(x => x.used).slice(0, 8) : null) });
-      if (!opts.field) return tiles(box, top, value, opts.n || 3, choose, more);
+      if (!opts.field) return tiles(box, top, value, opts.n || 4, choose, more);
       const cur = items.find(x => x.id === value), b = el('button', 'pickField'); b.type = 'button'; b.setAttribute('aria-haspopup', 'dialog');
       if (cur) b.append(cur.icon()); b.append(el('span', '', cur ? cur.name : 'Pilih')); b.onclick = more;
       const had = box.contains(document.activeElement); box.replaceChildren(b); if (had) b.focus({ preventScroll: true });
@@ -88,5 +89,6 @@ window.Pilih = function (ctx) {
   }
   const cat = id => { const c = ctx.db().categories.find(x => x.id === id); return c && catItem(c); };
   const acc = id => { const a = ctx.db().accounts.find(x => x.id === id); return a && accItem(a); };
-  return { open, tiles, attach, often, catItem, accItem, icon, cat, acc, touch };
+  const account = (sel, title, none) => attach(sel, { title, search: 'Cari akun', field: true, none, item: acc }); // pilihan akun berlogo
+  return { account, open, tiles, attach, often, catItem, accItem, icon, cat, acc, touch };
 };

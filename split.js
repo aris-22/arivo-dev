@@ -6,6 +6,7 @@ window.Split = function (ctx) {
   const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
   const labeled = (text, node) => { const l = el('label', '', text); l.append(node); return l; };
   const accountSelect = (value, run) => { const s = el('select'); s.append(...ctx.db().accounts.map(a => new Option(a.name, a.id))); s.value = value; s.onchange = () => run(s.value); return s; };
+  const accountField = (text, value, run) => ctx.pilih.account(labeled(text, accountSelect(value, run)).querySelector('select'), text);
   let friends = [], draft = null, even = true, fromForm = false;
 
   // ---------- isi patungan
@@ -34,11 +35,11 @@ window.Split = function (ctx) {
       const duo = el('div', 'duo'); duo.append(labeled('Nama', name), labeled('Bagiannya (Rp)', share));
       const tabs = el('div', 'tabs'); [[true, 'Sudah bayar'], [false, 'Belum bayar']].forEach(([v, text]) => { const b = button(f.paid === v ? 'on' : '', text, () => { f.paid = v; drawFriends(); preview(); }); b.setAttribute('aria-pressed', f.paid === v); tabs.append(b); });
       box.append(head, duo, tabs);
-      const got = el('input'), back = labeled('Kembaliannya Anda beri dari', accountSelect(f.back, v => { f.back = v; preview(); }));
+      const got = el('input'), back = accountField('Kembaliannya Anda beri dari', f.back, v => { f.back = v; preview(); });
       const extra = () => { const g = f.paid && String(f.got).trim() ? num(f.got) : null; got.placeholder = f.share || '0'; back.classList.toggle('hide', !(g > (num(f.share) || 0))); };
       if (f.paid) {
         got.inputMode = 'numeric'; got.autocomplete = 'off'; got.value = f.got; got.className = 'splitGot'; got.oninput = () => { f.got = got.value; extra(); preview(); };
-        const pay = el('div', 'duo'); pay.append(labeled('Uang diterima (Rp)', got), labeled('Masuk ke', accountSelect(f.to, v => { f.to = v; preview(); }))); box.append(pay, back);
+        const pay = el('div', 'duo'); pay.append(labeled('Uang diterima (Rp)', got), accountField('Masuk ke', f.to, v => { f.to = v; preview(); })); box.append(pay, back);
       }
       extra(); return box;
     }));

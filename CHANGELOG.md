@@ -1,5 +1,11 @@
 # Riwayat perubahan
 
+## 1.14.0 (31 Des 2026)
+
+- Form catat lebih lega: nominal besar tanpa kotak, yang sering dicatat ada di atas, kategori berupa ikon bulat, dan rincian jadi satu daftar.
+- Saat mengisi nominal di HP, tombol hitung dan Simpan jadi satu baris di atas papan ketik.
+- Semua pilihan akun memakai daftar berlogo, sama seperti kategori.
+
 ## 1.13.4 (31 Des 2026)
 
 - Form catat selalu mulai dari akun BTN. Bila akun itu tidak ada, dipakai akun yang terakhir digunakan.
