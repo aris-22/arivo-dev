@@ -1,5 +1,12 @@
 # Riwayat perubahan
 
+## 1.13.2 (31 Des 2026)
+
+- Filter di History menjadi pop-up, dengan pilihan kategori yang sama seperti di form.
+- Tombol + diberi garis tepi dan tetap terlihat saat halaman digulir.
+- Spending Calendar: ketuk tanggal yang sama sekali lagi untuk menutup rinciannya.
+- Tombol hitung (+ − × ÷ 000) menempel tepat di atas papan ketik HP.
+
 ## 1.13.1 (31 Des 2026)
 
 - Form catat memakai papan ketik perangkat, jadi lebih ringkas dan muat satu layar. Tombol hitung (+ − × ÷ 000) muncul saat nominal diisi.

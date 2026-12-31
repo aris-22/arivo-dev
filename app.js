@@ -752,14 +752,12 @@
   $('bellBtn').onclick = () => { closePops('quickMenu'); $('quickMenu').classList.toggle('hide'); };
   // Portrait: privasi dan pengaturan pindah ke header; landscape: kembali ke dock
   const closePops = except => {
-    ['timePop', 'rTimePop', 'filterBox', 'quickMenu'].forEach(id => { if (id !== except) $(id).classList.add('hide'); });
-    $('filterBtn').setAttribute('aria-expanded', !$('filterBox').classList.contains('hide'));
+    ['timePop', 'rTimePop', 'quickMenu'].forEach(id => { if (id !== except) $(id).classList.add('hide'); });
   };
   // Rentang, filter, dan unduh selalu di panel atas; privasi dan pengaturan pindah ke dock saat landscape
   $('rTimeBtn').after($('filterBtn'), $('txCsv'), $('pdfBtn'));
   $('timePop').append($('rangeChips'), $('customRange'));
   $('rTimePop').append($('rChips'), $('rCustom'), $('cycle'));
-  $('quickMenu').before($('filterBox'));
   const placeButtons = () => {
     if (portrait.matches) $('headBtns').append($('privacy'), $('settingsBtn'));
     else { $('actions').prepend($('privacy')); $('actions').append($('settingsBtn')); document.body.classList.remove('navgone'); }
@@ -782,9 +780,8 @@
     lastY = y;
   }, { passive: true });
   // composedPath: isi pop-up bisa digambar ulang saat diklik
-  const POPS = { quickMenu: 'bellBtn', timePop: 'timeBtn', rTimePop: 'rTimeBtn', filterBox: 'filterBtn' };
+  const POPS = { quickMenu: 'bellBtn', timePop: 'timeBtn', rTimePop: 'rTimeBtn' };
   document.addEventListener('click', ev => {
-    if (ev.composedPath().includes($('pickSheet'))) return; // memilih dari daftar tidak menutup panel filter
     const path = ev.composedPath(), open = Object.keys(POPS).find(id => path.includes($(id)) || path.includes($(POPS[id])));
     closePops(open);
   });

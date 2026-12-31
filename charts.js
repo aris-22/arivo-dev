@@ -136,7 +136,7 @@
       const c = add(`day l${level(d.total)}${d.future ? ' future' : ''}${d.due ? ' due' : ''}`, String(+d.date.slice(8)));
       c.type = 'button'; c.setAttribute('aria-label', read(d) + (d.due ? ', ada tagihan belum dibayar' : '')); c.setAttribute('aria-pressed', d.date === picked);
       if (d.date === picked) c.classList.add('pick');
-      c.onclick = () => { [...box.querySelectorAll('.day')].forEach(x => { x.classList.remove('pick'); x.setAttribute('aria-pressed', false); }); c.classList.add('pick'); c.setAttribute('aria-pressed', true); pick(d.date); };
+      c.onclick = () => { const again = c.classList.contains('pick'); [...box.querySelectorAll('.day')].forEach(x => { x.classList.remove('pick'); x.setAttribute('aria-pressed', false); }); if (again) return pick(''); c.classList.add('pick'); c.setAttribute('aria-pressed', true); pick(d.date); };
     });
     const top = days.reduce((a, b) => b.total > a.total ? b : a);
     const free = days.filter(d => !d.future && !d.total).length;
