@@ -1,5 +1,15 @@
 # Riwayat perubahan
 
+## 1.13.0 (31 Des 2026)
+
+- Form catat baru: papan angka di HP dan iPad, dua kolom dengan keyboard di laptop, dan Simpan selalu terlihat. Nominal bisa dihitung, misalnya 25.000+20.000.
+- Tombol + langsung membuka form Keluar; impor screenshot ada di ikon kamera. Akun mulai dari yang terakhir dipakai, dan kategori wajib dipilih sendiri.
+- Kategori dipilih dari kotak tersering atau daftar dengan pencarian, juga di Bills, Patungan, Budget, dan draf.
+- Jatah harian mengikuti batas 50/30/20 (Kebutuhan + Keinginan) bila anggaran total kosong.
+- Budget: yang perlu perhatian tampil di atas, ada peringatan bila belanja lebih cepat dari waktunya. Ketuk kartu untuk melihat transaksi dan mengubah nominal.
+- Reports: Spending Pace menampilkan batas dan perkiraan; ketuk tanggal di Spending Calendar untuk rincian dan mencatat di tanggal itu.
+- Tombol kembali hanya menutup form atau pop-up, dan isian yang belum disimpan dilanjutkan. Ada "Catat lagi" setelah menyimpan dan info bila catatan yang sama sudah ada.
+
 ## 1.12.0 (29 Des 2026)
 
 - Hapus transaksi kini selalu minta konfirmasi, termasuk saat baris digeser.

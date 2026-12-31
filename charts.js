@@ -41,14 +41,20 @@
   }
 
   // Akumulasi pengeluaran harian: bulan ini vs bulan lalu. Ketuk/geser untuk membaca angka.
-  function cumulative(box, out, cur, prev, days, names, rp, dayLabel) {
+  function cumulative(box, out, cur, prev, days, names, rp, dayLabel, more = {}) { // more.cap: batas anggaran, more.plan: perkiraan per hari sesudah hari ini
+    const plan = more.plan || [], cap = more.cap || 0;
     const s = frame(box, 170, 'Akumulasi pengeluaran harian dibanding bulan lalu');
-    const max = niceMax(Math.max(1, ...cur, ...prev));
+    const max = niceMax(Math.max(1, ...cur, ...prev, ...plan, cap));
     const n = Math.max(days, prev.length), x = i => 40 + i / Math.max(n - 1, 1) * 272, y = v => 146 - v / max * 132;
     grid(s, max, y, 40);
     [1, 10, 20, n].forEach(d => svg('text', { x: x(d - 1), y: 164, class: 'ax', 'text-anchor': d === n ? 'end' : 'middle' }, s).textContent = dayLabel(d - 1));
     const path = a => a.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join('');
+    if (cap) {
+      svg('line', { x1: 40, x2: 312, y1: y(cap), y2: y(cap), class: 'cap' }, s);
+      svg('text', { x: 42, y: y(cap) - 4, class: 'capText' }, s).textContent = 'Batas ' + short(cap);
+    }
     if (prev.length) svg('path', { d: path(prev), class: 'ln prev' }, s);
+    if (plan.length && cur.length) svg('path', { d: [cur.at(-1), ...plan].map((v, i) => `${i ? 'L' : 'M'}${x(cur.length - 1 + i)} ${y(v)}`).join(''), class: 'ln plan' }, s);
     if (cur.length) {
       svg('path', { d: `${path(cur)}L${x(cur.length - 1)} ${y(0)}L${x(0)} ${y(0)}Z`, class: 'area' }, s);
       svg('path', { d: path(cur), class: 'ln cur' }, s);
@@ -56,7 +62,7 @@
     }
     const cross = svg('line', { y1: 14, y2: 146, class: 'cross', visibility: 'hidden' }, s);
     const read = i => {
-      out.textContent = `${dayLabel(i)}: ${names[0]} ${i < cur.length ? rp(cur[i]) : '-'} · ${names[1]} ${i < prev.length ? rp(prev[i]) : '-'}`;
+      out.textContent = `${dayLabel(i)}: ${names[0]} ${i < cur.length ? rp(cur[i]) : plan[i - cur.length] ? 'perkiraan ' + rp(Math.round(plan[i - cur.length] / 1000) * 1000) : '-'} · ${names[1]} ${i < prev.length ? rp(prev[i]) : '-'}`;
     };
     const move = ev => {
       const r = s.getBoundingClientRect(), i = Math.max(0, Math.min(n - 1, Math.round(((ev.clientX - r.left) / r.width * 320 - 40) / 272 * (n - 1))));
@@ -117,7 +123,7 @@
   const icon = (name, grp) => ICONS[name] || ICONS[grp] || '🔹';
 
   // Kalender pengeluaran harian: satu warna, makin pekat makin besar (dibagi per peringkat agar sewa tidak menenggelamkan yang lain)
-  function calendar(box, out, days, rp) { // days: [{date, total, count, future, label}]
+  function calendar(box, out, days, rp, picked, pick) { // days: [{date, total, count, future, label}]
     box.replaceChildren();
     const add = (cls, text) => { const e = document.createElement(cls.startsWith('day') ? 'button' : 'div'); e.className = cls; e.textContent = text; box.append(e); return e; };
     ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].forEach(d => add('dow', d));
@@ -127,13 +133,14 @@
     const level = v => !v ? 0 : 1 + Math.min(3, Math.floor(sorted.indexOf(v) / sorted.length * 4));
     const read = d => d.future ? `${d.label}: belum terjadi` : `${d.label}: ${rp(d.total)}${d.count ? ` · ${d.count} transaksi` : ''}`;
     days.forEach(d => {
-      const c = add(`day l${level(d.total)}${d.future ? ' future' : ''}`, String(+d.date.slice(8)));
-      c.type = 'button'; c.setAttribute('aria-label', read(d));
-      c.onclick = () => { [...box.children].forEach(x => x.classList.remove('pick')); c.classList.add('pick'); out.textContent = read(d); };
+      const c = add(`day l${level(d.total)}${d.future ? ' future' : ''}${d.due ? ' due' : ''}`, String(+d.date.slice(8)));
+      c.type = 'button'; c.setAttribute('aria-label', read(d) + (d.due ? ', ada tagihan belum dibayar' : '')); c.setAttribute('aria-pressed', d.date === picked);
+      if (d.date === picked) c.classList.add('pick');
+      c.onclick = () => { [...box.querySelectorAll('.day')].forEach(x => { x.classList.remove('pick'); x.setAttribute('aria-pressed', false); }); c.classList.add('pick'); c.setAttribute('aria-pressed', true); pick(d.date); };
     });
     const top = days.reduce((a, b) => b.total > a.total ? b : a);
     const free = days.filter(d => !d.future && !d.total).length;
-    out.textContent = top.total ? `Paling boros ${top.label} (${rp(top.total)}) · ${free} hari tanpa pengeluaran` : 'Belum ada pengeluaran.';
+    out.textContent = top.total ? `Paling boros ${top.label} (${rp(top.total)}) · ${free} hari tanpa pengeluaran. Ketuk tanggal untuk rinciannya.` : 'Belum ada pengeluaran.';
   }
 
   const div = (parent, cls, text) => { const e = document.createElement('div'); e.className = cls; e.textContent = text || ''; parent.append(e); return e; };

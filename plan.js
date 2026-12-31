@@ -16,7 +16,6 @@ window.Plan = function (ctx) {
   const saving = date => { const p = Ledger.periodOf(date, ctx.cut()); return Ledger.netSaving(db(), t => Ledger.periodOf(t.date, ctx.cut()) === p); };
   const used = (b, date, skip) => isSaving(b) ? saving(date).net : periodTx(date).filter(t => t.id !== skip && matches(b, t)).reduce((x, t) => x + t.amount, 0);
   const label = b => b.scope === 'total' ? 'Total pengeluaran' : b.name;
-  const status = r => r > 1 ? ['⛔ Lewat anggaran', 'var(--bad)'] : r >= .8 ? ['⚠️ Hampir habis', '#eda100'] : ['✅ Aman', 'var(--acc)'];
 
   // Berapa pemasukan yang sudah diberi pos, dan pembagian pemakaiannya
   function renderAllocation(now) {
@@ -44,23 +43,69 @@ window.Plan = function (ctx) {
   function renderBudgets() {
     const now = ctx.today(), { start, end } = Ledger.periodRange(Ledger.periodOf(now, ctx.cut()), ctx.cut());
     const left = Ledger.daysBetween(now, end) + 1, elapsed = Ledger.daysBetween(start, now) + 1;
-    const order = { total: 0, bucket: 1, group: 2, category: 3 };
-    const rows = [...db().budgets].sort((a, b) => order[a.scope] - order[b.scope] || b.amount - a.amount);
+    const order = { total: 0, bucket: 1, group: 2, category: 3 }, spent = periodTx(now), total = spent.reduce((x, t) => x + t.amount, 0), unpaid = Ledger.unpaidBills(db(), end).map(u => u.bill);
+    // Jatah harian dan perkiraan akhir memakai rumus yang sama dengan Beranda dan Reports
+    const safe = Ledger.safeDaily(db(), total, now, start, end), guess = Ledger.forecast(db(), spent, now, start, end).total, rough = elapsed < 3;
+    const rows = [...db().budgets].sort((a, b) => order[a.scope] - order[b.scope] || b.amount - a.amount).map(b => {
+      const x = isSaving(b) ? null : Ledger.budgetState(db(), b.amount, spent.filter(t => matches(b, t)), unpaid.filter(u => matches(b, u)), now, start, end);
+      if (x && b.scope === 'total') { x.perDay = safe.perDay; if (['ok', 'late', 'paid'].includes(x.state) && !rough && guess > b.amount) x.state = 'guess'; }
+      return { b, x, alert: !!x && ['over', 'bills', 'fast', 'guess'].includes(x.state) };
+    });
     $('budgetRange').textContent = `Periode ${dmy(start)} – ${dmy(end)}`;
     renderAllocation(now);
-    $('budgetList').replaceChildren(...(rows.length ? rows.map(b => {
-      const u = used(b, now), r = u / b.amount, [text, color] = isSaving(b) ? (r >= 1 ? ['✅ Target tercapai', 'var(--acc)'] : u < 0 ? ['⚠️ Tabungan terpakai melebihi setoran', '#eda100'] : ['🎯 Belum tercapai', 'var(--c3)']) : status(r), card = el('div', 'card budget' + (b.scope === 'total' ? ' total' : ''));
-      const head = el('div', 'line'); head.append(el('div', '', `${b.scope === 'total' ? '💰' : b.scope === 'bucket' ? { Kebutuhan: '🏠', Keinginan: '🎈', Tabungan: '🎯' }[b.name] : Charts.icon(b.name, b.name)} ${label(b)}`), el('div', 'num', `${Math.round(r * 100)}%`));
-      card.append(head, el('div', b.scope === 'total' ? 'hero' : 'big', rp(isSaving(b) ? u : b.amount - u)), el('div', 'mute', isSaving(b) ? `tabungan bersih dari target ${rp(b.amount)}` : `${b.amount >= u ? 'sisa' : 'lewat'} · terpakai ${rp(u)} dari ${rp(b.amount)}`), bar(r, color));
-      const kept = isSaving(b) && saving(now);
-      if (kept && kept.spent) card.append(el('div', 'mute', `Disetor ${rp(kept.put)} · dibelanjakan dari akun target ${rp(kept.spent)}`));
-      const foot = el('div', 'line'); foot.append(el('div', 'mute', text + (!isSaving(b) && b.amount > u ? ` · ${rp(Math.floor((b.amount - u) / left / 1000) * 1000)}/hari` : '')),
-        twoTap('Hapus', async () => { await ctx.store().removeRow('budgets', b.id); renderBudgets(); hint(); }));
-      card.append(foot);
-      if (b.scope === 'total' && u) card.append(el('div', 'mute', `Rata-rata ${rp(Math.round(u / elapsed))}/hari · perkiraan akhir periode ${rp(Math.round((u + u / elapsed * (left - 1)) / 1000) * 1000)}`));
-      return card;
-    }) : [el('p', 'mute', 'Belum ada anggaran. Mulai dari total per periode, lalu tambah per kategori kalau perlu.')]));
+    const SAY = { over: () => '⛔ Lewat anggaran', bills: x => `⛔ Akan lewat ${rp(-x.rest)} setelah tagihan`, fast: x => `⚠️ Lebih cepat dari waktunya`, guess: x => `⚠️ Diperkirakan lewat ${rp(guess - x.amount)}`,
+      paid: () => '✅ Tagihan rutin sudah dibayar', late: () => '✅ Hampir habis, sesuai waktunya', ok: () => '✅ Aman' };
+    const TONE = { over: 'var(--bad)', bills: 'var(--bad)', fast: '#eda100', guess: '#eda100' };
+    const card = ({ b, x, alert }) => {
+      const u = x ? x.used : used(b, now), r = u / b.amount, c = el('button', 'card budget' + (b.scope === 'total' ? ' total' : '') + (alert ? x.state === 'over' || x.state === 'bills' ? ' over' : ' warn' : '')), head = el('div', 'line'); c.type = 'button'; c.onclick = () => openBudget(b, start, end);
+      head.append(el('div', '', `${b.scope === 'total' ? '💰' : b.scope === 'bucket' ? { Kebutuhan: '🏠', Keinginan: '🎈', Tabungan: '🎯' }[b.name] : Charts.icon(b.name, (db().categories.find(k => k.name === b.name) || {}).grp || b.name)} ${label(b)}`), el('div', 'num', `${Math.round(r * 100)}%`));
+      c.append(head);
+      if (!x) { // Tabungan: makin cepat terisi makin baik
+        const kept = saving(now), track = bar(r, r >= 1 ? 'var(--acc)' : u < 0 ? '#eda100' : 'var(--c3)');
+        c.append(el('div', 'big', rp(u)), el('div', 'mute', `tabungan bersih dari target ${rp(b.amount)}`), track);
+        if (kept.spent) c.append(el('div', 'mute', `Disetor ${rp(kept.put)} · dibelanjakan dari akun target ${rp(kept.spent)}`));
+        c.append(el('div', 'mute', r >= 1 ? '✅ Target tercapai' : u < 0 ? '⚠️ Tabungan terpakai melebihi setoran' : '🎯 Belum tercapai')); return c;
+      }
+      const track = bar(r, TONE[x.state] || 'var(--acc)'), mark = el('b', 'mark'); mark.style.left = x.time * 100 + '%'; mark.setAttribute('aria-hidden', 'true'); track.append(mark);
+      c.append(el('div', b.scope === 'total' ? 'hero' : 'big', rp(Math.abs(b.amount - u))), el('div', 'mute', `${b.amount >= u ? 'sisa' : 'lewat'} · terpakai ${rp(u)} dari ${rp(b.amount)}`), track, el('div', 'state', SAY[x.state]({ ...x, amount: b.amount })));
+      const more = [x.state === 'fast' ? `${Math.round(x.pace * 100)}% jatah belanja terpakai, waktu baru ${Math.round(x.time * 100)}%` : '', x.due ? `Tagihan belum dibayar ${rp(x.due)}` : '', x.rest > 0 && x.state !== 'paid' ? (x.perDay ? `Jatah ${rp(x.perDay)}/hari sampai ${dmy(end)}` : `Sisa ini untuk ${left} hari`) : ''].filter(Boolean);
+      if (more.length) c.append(el('div', 'mute', more.join(' · ')));
+      if (b.scope === 'total' && u) c.append(el('div', 'mute', `Perkiraan akhir periode ${rp(guess)}, termasuk tagihan${rough ? '. Masih kasar, baru ' + elapsed + ' hari' : ''}`));
+      return c;
+    };
+    const part = (title, list, note) => { if (!list.length) return []; const h = el('div', 'budgetHead'); h.append(el('span', '', `${title} · ${list.length}`), el('span', 'mute', note || '')); return [h, ...list.map(card)]; };
+    const main = rows.filter(x => x.b.scope === 'total'), rest = rows.filter(x => x.b.scope !== 'total' && x.x), bad = { over: 0, bills: 1, fast: 2 };
+    $('budgetList').replaceChildren(...(rows.length ? [el('div', 'mute', `Garis tegak di batang = waktu berjalan, hari ke-${elapsed} dari ${elapsed + left - 1}. Ketuk kartu untuk transaksi dan ubah nominal.`), ...main.map(card),
+      ...part('Perlu perhatian', rest.filter(x => x.alert).sort((a, b) => bad[a.x.state] - bad[b.x.state] || b.x.used / b.b.amount - a.x.used / a.b.amount)),
+      ...part('Masih aman', rest.filter(x => !x.alert)), ...part('Tabungan', rows.filter(x => !x.x))]
+      : [el('p', 'mute', 'Belum ada anggaran. Mulai dari total per periode, lalu tambah per kategori kalau perlu.')]));
   }
+  // Rincian satu anggaran: ubah nominal, lihat transaksinya, atau hapus
+  let opened = null;
+  function openBudget(b, start, end) {
+    opened = b; $('budName').textContent = label(b); $('budAmount').value = b.amount.toLocaleString('id-ID'); $('budMsg').textContent = ''; $('budDel').textContent = 'Hapus anggaran';
+    const list = (isSaving(b) ? [] : Ledger.summaryTxs(db()).filter(t => t.type === 'expense' && t.date >= start && t.date <= end && matches(b, t))).sort((x, y) => y.date.localeCompare(x.date) || y.amount - x.amount);
+    const draw = n => {
+      const parts = list.slice(0, n).map(t => ctx.row(db().transactions.find(x => x.id === t.id)));
+      if (list.length > n) parts.push(button('', `Tampilkan semua (${list.length})`, () => draw(list.length)));
+      $('budList').replaceChildren(...(parts.length ? parts : [el('p', 'mute', isSaving(b) ? 'Dihitung dari transfer ke dan dari akun target tabungan.' : 'Belum ada pengeluaran di periode ini.')]));
+    };
+    $('budCount').textContent = isSaving(b) ? '' : `${list.length} transaksi · ${rp(list.reduce((x, t) => x + t.amount, 0))}`;
+    draw(8); $('budSheet').classList.remove('hide'); $('budSheet').querySelector('.formPanel').scrollTop = 0;
+  }
+  // Mengetuk transaksi membuka form edit, jadi rincian ini ditutup dulu
+  $('budList').addEventListener('click', ev => { if (ev.target.closest('.row')) $('budSheet').classList.add('hide'); }, true);
+  $('budForm').onsubmit = async ev => {
+    ev.preventDefault(); const amount = amountOf('budAmount'), old = { ...opened };
+    if (!amount) return void ($('budMsg').textContent = 'Nominal tidak valid. Contoh: 500000 atau 500.000');
+    try { await ctx.store().saveRow('budgets', { ...opened, amount }); $('budSheet').classList.add('hide'); renderBudgets(); hint(); ctx.toast('Anggaran diubah', async () => { await ctx.store().saveRow('budgets', old); renderBudgets(); hint(); }); }
+    catch (e) { $('budMsg').textContent = 'Gagal menyimpan: ' + e.message; }
+  };
+  $('budDel').onclick = async () => {
+    if ($('budDel').textContent !== 'Ketuk lagi untuk menghapus') return void ($('budDel').textContent = 'Ketuk lagi untuk menghapus');
+    const old = { ...opened }; await ctx.store().removeRow('budgets', old.id); $('budSheet').classList.add('hide'); renderBudgets(); hint();
+    ctx.toast('Anggaran dihapus', async () => { await ctx.store().saveRow('budgets', old); renderBudgets(); hint(); });
+  };
   function fillScopes() {
     const groups = [...new Set(db().categories.filter(c => c.kind === 'expense' && !c.hidden).map(c => c.grp))];
     const group = (name, rows) => { const g = document.createElement('optgroup'); g.label = name; g.append(...rows); return g; };
@@ -79,14 +124,14 @@ window.Plan = function (ctx) {
   // Sisa jatah saat mencatat pengeluaran
   function hint() {
     const box = $('budgetHint'); box.replaceChildren();
-    const type = ctx.type(), amount = Ledger.parseAmount($('amount').value.trim()) || 0, from = $('account').value;
+    const type = ctx.type(), amount = Math.max(0, Ledger.amountOf($('amount').value) || 0), from = $('account').value;
     // Belanja atau transfer keluar dari akun dana darurat: ingatkan, tidak menghalangi
     if (type === 'expense' || type === 'transfer') db().goals.filter(g => g.account_id === from).forEach(g => {
       const old = db().transactions.find(t => t.id === ctx.editingId()), back = old && old.account_id === from && old.type !== 'income' ? old.amount : 0;
       box.append(el('div', 'near', `🛟 Ini memakai ${g.name}${amount ? `. Sisa ${rp(savedOf(g) + back - amount)} setelah ini` : ` (${rp(savedOf(g))})`}`));
     });
     if (type !== 'expense' || $('claim').checked) return;
-    const c = cat($('category').value), date = $('date').value || ctx.today(), typed = Ledger.parseAmount($('amount').value.trim()) || 0;
+    const c = cat($('category').value), date = $('date').value || ctx.today(), typed = Math.max(0, Ledger.amountOf($('amount').value) || 0);
     const list = db().budgets.filter(b => !isSaving(b) && (b.scope === 'total' || (b.scope === 'bucket' ? !!c.name && Ledger.bucketOf(c) === b.name : b.scope === 'group' ? b.name === c.grp : b.name === c.name)));
     list.forEach(b => {
       const left = b.amount - used(b, date, ctx.editingId()) - typed;

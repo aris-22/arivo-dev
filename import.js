@@ -91,15 +91,15 @@ window.Importer = function (ctx) {
       top.append(check, field('input', x.vendor, 'Nama', v => x.vendor = v), rupiah(field('input', x.amount.toLocaleString('id-ID'), 'Nominal', v => x.amount = Ledger.parseAmount(v) || x.amount)));
       const mid = el('div', 'searchRow');
       mid.append(field('input', x.date, 'Tanggal', v => x.date = v, 'date'), select([['expense', 'Keluar'], ['income', 'Masuk'], ['transfer', 'Transfer']], x.type, 'Jenis', v => {
-        x.type = v; x.category_id = null; x.to_account_id = null;
+        x.type = v; x.category_id = null; x.to_account_id = null; // kategori dipilih sendiri
         if (v === 'transfer') x.to_account_id = (db.accounts.find(a => a.id !== x.account_id) || {}).id;
-        else x.category_id = db.categories.find(c => c.kind === v).id;
       }));
       const accounts = db.accounts.map(a => [a.id, a.name]);
       const low = el('div', 'searchRow');
-      low.append(select(accounts, x.account_id, 'Akun', v => x.account_id = v), x.type === 'transfer' ? select(accounts, x.to_account_id, 'Ke akun', v => x.to_account_id = v)
-        : select(db.categories.filter(c => c.kind === x.type).map(c => [c.id, c.name]), x.category_id, 'Kategori', v => x.category_id = v));
+      low.append(select(accounts, x.account_id, 'Akun', v => x.account_id = v), ...(x.type === 'transfer' ? [select(accounts, x.to_account_id, 'Ke akun', v => x.to_account_id = v)] : []));
       card.append(top, mid, low);
+      if (x.type !== 'transfer') card.append(ctx.pilih.attach(select(db.categories.filter(c => c.kind === x.type && (!c.hidden || c.id === x.category_id)).map(c => [c.id, c.name]), x.category_id, 'Kategori', v => x.category_id = v),
+        { title: 'Kategori', item: ctx.pilih.cat, freq: true, top: rows => ctx.pilih.often(rows, t => t.type === x.type ? 1 : 0) }));
       const hints = (x.hints || []).filter(h => db.categories.some(c => c.id === h.category_id && c.kind === x.type));
       if (x.learned) card.append(el('div', 'mute', '✓ Diisi sesuai pilihan Anda sebelumnya'));
       if (hints.length) {
@@ -146,6 +146,7 @@ window.Importer = function (ctx) {
     const chosen = list.filter(x => x.on);
     if (!chosen.length) { keep(KEY, list); say('Draf ini sudah tersimpan.'); return render(); }
     const db = ctx.db(), has = (l, id) => l.some(r => r.id === id);
+    const bare = chosen.find(x => x.type !== 'transfer' && !x.category_id); if (bare) return say(`Pilih kategori untuk ${bare.vendor || 'draf yang masih kosong'}.`);
     if (chosen.some(x => !has(db.accounts, x.account_id) || (x.type === 'transfer' ? !has(db.accounts, x.to_account_id) : !has(db.categories, x.category_id)))) return say('Ada akun atau kategori yang sudah dihapus. Pilih ulang.');
     if (chosen.some(x => !x.date || (x.type === 'transfer' && x.account_id === x.to_account_id))) return say('Lengkapi tanggal, dan akun transfer harus berbeda.');
     if (chosen.some(x => !(x.amount > 0))) return say('Isi nominal yang masih kosong.');

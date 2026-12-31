@@ -39,12 +39,11 @@ window.Shell = function (ctx) {
   Icons.label($('rTimeBtn'), 'calendar');
   Icons.label($('shotBtn'), 'camera', 'Impor screenshot riwayat bank / e-wallet');
   Icons.label($('manageBtn'), 'gear', 'Kelola akun & kategori');
-  const open = on => { $('chooser').classList.toggle('hide', !on); if (on) $('chooser').querySelector('[data-pick]').focus(); };
-  document.querySelectorAll('[data-pick]').forEach(b => {
-    b.prepend(Icons.make(b.dataset.pick));
-    b.onclick = () => { open(false); ctx.pick(b.dataset.pick); };
-  });
-  $('fab').onclick = () => open(true);
+  const open = on => { $('chooser').classList.toggle('hide', !on); if (on) $('shotBtn').focus(); };
+  Icons.label($('shotOpen'), 'camera');
+  // Tombol + langsung membuka form Keluar; impor screenshot ada di dalam form
+  $('fab').onclick = () => ctx.pick('expense');
+  $('shotOpen').onclick = () => { $('formClose').click(); open(true); $('shotBtn').click(); };
   $('chooserClose').onclick = () => open(false);
   $('chooser').onclick = ev => { if (ev.target === $('chooser')) open(false); };
   document.addEventListener('keydown', ev => { if (ev.key === 'Escape') open(false); });
@@ -61,6 +60,13 @@ window.Shell = function (ctx) {
     }).observe(s, { attributes: true, attributeFilter: ['class'] });
   });
   const topSheet = () => sheets.filter(shown).pop();
+  // Tombol kembali: lembar yang terbuka punya satu langkah riwayat sendiri, jadi "kembali" hanya menutup lembar itu
+  let wait = 0;
+  const guard = () => {
+    const st = window.history.state || {}, on = sheets.some(shown);
+    try { if (on && !st.sheet) window.history.pushState({ ...st, sheet: 1 }, ''); else if (!on && st.sheet) { window.skipPop = true; window.history.back(); } } catch (e) {}
+  };
+  sheets.forEach(s => new MutationObserver(() => { clearTimeout(wait); wait = setTimeout(guard, 0); }).observe(s, { attributes: true, attributeFilter: ['class'] }));
   const closeTop = () => { const s = topSheet(); if (!s) return false; const b = s.querySelector('[data-close],[id$="Close"]'); if (b) b.click(); return !!b; };
   document.addEventListener('keydown', ev => {
     const s = topSheet(); if (!s) return;

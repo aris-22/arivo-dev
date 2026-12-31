@@ -65,12 +65,13 @@ window.Split = function (ctx) {
   const bankLines = p => p.lines.filter(l => l.account !== cash());
   const matched = p => ctx.drafts().match(bankLines(p), $('splitDate').value).filter(x => x !== draft);
 
+  ctx.pilih.attach($('splitCat'), { title: 'Kategori patungan', item: ctx.pilih.cat, freq: true, top: list => ctx.pilih.often(list, t => t.type === 'expense' ? 1 : 0) });
   function open(seed) {
     const db = ctx.db(); draft = seed.draft || null; fromForm = !!seed.form; even = true;
     $('splitTotal').value = seed.amount ? seed.amount.toLocaleString('id-ID') : ''; $('splitDate').value = seed.date || today(); $('splitName').value = seed.vendor || '';
     const cats = db.categories.filter(c => c.kind === 'expense' && (!c.hidden || c.id === seed.category_id)).sort((a, b) => a.name.localeCompare(b.name));
     $('splitCat').replaceChildren(...cats.map(c => new Option(c.name, c.id)));
-    $('splitCat').value = cats.some(c => c.id === seed.category_id) ? seed.category_id : (cats.find(c => c.name === 'Food & Beverage') || cats[0]).id;
+    $('splitCat').value = cats.some(c => c.id === seed.category_id) ? seed.category_id : '';
     $('splitAcc').replaceChildren(...db.accounts.map(a => new Option(a.name, a.id))); $('splitAcc').value = seed.account_id || db.accounts[0].id; last = $('splitAcc').value;
     friends = [friend()]; shareOut(); $('splitMsg').textContent = ''; $('splitEven').classList.add('hide');
     drawFriends(); preview(); $('splitSheet').classList.remove('hide');
@@ -86,8 +87,9 @@ window.Split = function (ctx) {
   $('splitSheet').onclick = ev => { if (ev.target === $('splitSheet')) close(); };
 
   async function save(sure) {
-    const say = text => { $('splitMsg').textContent = text; }, total = num($('splitTotal').value), date = $('splitDate').value, people = values();
+    const say = text => { $('splitMsg').textContent = text; if (text) $('splitMsg').scrollIntoView({ block: 'nearest' }); }, total = num($('splitTotal').value), date = $('splitDate').value, people = values();
     if (!total) return say('Isi total yang dibayar.');
+    if (!$('splitCat').value) return say('Pilih kategori dulu.');
     if (!date || date < '2000-01-01' || Ledger.daysBetween(today(), date) > 31) return say('Periksa tanggalnya.');
     if (friends.some(f => !num(f.share))) return say('Isi bagian tiap teman.');
     if (people.some(f => f.got === null)) return say('Uang diterima tidak valid.');

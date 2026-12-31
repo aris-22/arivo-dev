@@ -64,7 +64,7 @@ window.Home = function (ctx) {
 
     // Kartu utama: total saldo lalu tiga angka periode ini
     // Dana Darurat (saldo target yang diikuti) masuk Tabungan
-    const safe = Ledger.safeDaily(db, sum.expense, now, end), { fund, held, reserved, total, budget, rest, perDay } = safe;
+    const safe = Ledger.safeDaily(db, sum.expense, now, start, end), { fund, held, reserved, total, budget, rest, perDay } = safe;
     const tile = (cls, name, value, note, go) => {
       const b = el('button', 'stat ' + cls); b.type = 'button'; b.onclick = go;
       b.append(el('span', 'mute', name), el('span', 'num', rp(value)), el('span', 'mute', note)); return b;
@@ -90,8 +90,8 @@ window.Home = function (ctx) {
     const parts = [top];
     if (budget) {
       const meter = el('div', 'meter'), fill = el('i', over ? 'over' : '');
-      fill.style.width = Math.min(sum.expense / budget.amount, 1) * 100 + '%'; meter.append(fill);
-      info.append(el('div', 'mute', `Terpakai ${rp(sum.expense)} dari anggaran ${rp(budget.amount)} (${Math.round(sum.expense / budget.amount * 100)}%)`));
+      fill.style.width = Math.min(safe.spent / budget.amount, 1) * 100 + '%'; meter.append(fill);
+      info.append(el('div', 'mute', `Terpakai ${rp(safe.spent)} dari ${budget.name} ${rp(budget.amount)} (${Math.round(safe.spent / budget.amount * 100)}%)`));
       parts.push(meter);
     }
     $('homeHero').replaceChildren(...parts, info);

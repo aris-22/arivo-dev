@@ -72,28 +72,56 @@
   const goalSaved = (g, accounts, txs) => g.account_id && accounts.some(a => a.id === g.account_id)
     ? balances(accounts, txs)[g.account_id]
     : g.opening + txs.filter(t => t.type === 'save' && t.goal_id === g.id).reduce((x, t) => x + t.amount, 0);
+  // Tagihan yang belum dibayar sampai tanggal `until`: [{bill, date}]
+  const unpaidBills = (db, until) => (db.bills || []).flatMap(b => billDues(b, until).filter(d => !db.transactions.some(t => t.bill_id === b.id && t.bill_month === d.month)).map(d => ({ bill: b, date: d.date })));
+  // Belanja rutin per hari: tanpa sewa, dana darurat, dan pembayaran tagihan (tagihan dihitung sendiri)
+  const isRoutine = (db, t) => t.type === 'expense' && !t.bill_id && !['Rent', 'Emergency Fund'].includes((db.categories.find(c => c.id === t.category_id) || {}).name);
+  const routineDaily = (db, list, elapsed) => elapsed ? list.filter(t => isRoutine(db, t)).reduce((x, t) => x + t.amount, 0) / elapsed : 0;
+  // Perkiraan akhir periode, dipakai Reports dan Budget. list = pengeluaran periode ini.
+  function forecast(db, list, now, start, end) {
+    const elapsed = daysBetween(start, now) + 1, left = daysBetween(now, end), daily = routineDaily(db, list, elapsed);
+    const spent = list.filter(t => t.type === 'expense').reduce((x, t) => x + t.amount, 0), bills = unpaidBills(db, end).reduce((x, u) => x + u.bill.amount, 0);
+    return { daily, total: Math.round((spent + bills + daily * left) / 1000) * 1000 };
+  }
+  // Keadaan satu anggaran: lewat, akan lewat karena tagihan, terlalu cepat, atau aman.
+  // Belanja sekali bayar (sewa, tagihan, atau baru satu transaksi) tidak dianggap terlalu cepat.
+  function budgetState(db, amount, list, bills, now, start, end) {
+    const sum = l => l.reduce((x, t) => x + t.amount, 0), used = sum(list), due = sum(bills), loose = list.filter(t => isRoutine(db, t)), flex = sum(loose);
+    const elapsed = daysBetween(start, now) + 1, time = elapsed / (daysBetween(start, end) + 1), room = amount - (used - flex) - due, rest = amount - used - due;
+    const pace = room > 0 ? flex / room : 0, state = used > amount ? 'over' : rest < 0 ? 'bills' : elapsed >= 3 && loose.length > 1 && pace > time + .15 ? 'fast' : !flex && used ? 'paid' : used / amount >= .8 ? 'late' : 'ok';
+    return { used, due, rest, time, pace, state, perDay: Math.max(0, Math.floor(rest / (daysBetween(now, end) + 1) / 1000) * 1000) };
+  }
   // Aman dibelanjakan per hari (dipakai Beranda dan Reports): saldo di luar semua akun target, dikurangi tagihan yang belum
-  // dibayar sampai periode berakhir, dibagi sisa hari (hari ini ikut dihitung). Kalau anggaran total diisi, dibatasi sisa anggaran.
-  function safeDaily(db, expense, now, end) {
+  // dibayar sampai periode berakhir, dibagi sisa hari (hari ini ikut dihitung). Dibatasi sisa anggaran total, atau Kebutuhan + Keinginan bila anggaran total kosong.
+  // Batas belanja: {amount, name, parts}. parts = true bila berasal dari 50/30/20, jadi kategori Tabungan tidak ikut dihitung.
+  function spendCap(budgets) {
+    const total = (budgets || []).find(b => b.scope === 'total'); if (total) return { amount: total.amount, name: 'anggaran total', parts: false };
+    const of = n => ((budgets || []).find(b => b.scope === 'bucket' && b.name === n) || {}).amount || 0, need = of('Kebutuhan'), want = of('Keinginan');
+    return need && want ? { amount: need + want, name: 'Kebutuhan + Keinginan', parts: true } : null;
+  }
+  const isSavingCat = (db, id) => { const c = db.categories.find(x => x.id === id); return !!c && bucketOf(c) === 'Tabungan'; };
+  function safeDaily(db, expense, now, start, end) {
     const goals = db.goals || [], bal = balances(db.accounts, db.transactions);
     const fund = goals.find(g => /dana darurat/i.test(String(g.name)));
     const held = [...new Set(goals.map(g => g.account_id).filter(id => id in bal))]; // akun yang sama tidak disisihkan dua kali
     const loose = fund && !held.includes(fund.account_id) ? goalSaved(fund, db.accounts, db.transactions) : 0; // Dana Darurat lama tanpa akun
     const reserved = held.reduce((a, id) => a + bal[id], 0) + loose;
     const total = Object.values(bal).reduce((a, b) => a + b, 0);
-    const unpaid = (db.bills || []).flatMap(b => billDues(b, end).filter(d => !db.transactions.some(t => t.bill_id === b.id && t.bill_month === d.month)).map(() => b));
+    const unpaid = unpaidBills(db, end).map(x => x.bill);
     const sum = list => list.reduce((a, b) => a + b.amount, 0), allBills = sum(unpaid);
     const bills = sum(unpaid.filter(b => !held.includes(b.account_id))); // tagihan dari akun target memakai uang yang sudah disisihkan
-    const budget = (db.budgets || []).find(b => b.scope === 'total') || null, cash = Math.max(0, total - reserved);
-    const left = daysBetween(now, end) + 1, rest = budget ? budget.amount - expense : null;
-    const free = Math.max(0, budget ? Math.min(rest - allBills, cash - bills) : cash - bills);
-    return { fund, held, reserved, total, budget, cash, bills, allBills, left, rest, free, perDay: Math.floor(free / left / 1000) * 1000 };
+    const budget = spendCap(db.budgets), parts = !!budget && budget.parts;
+    const outside = parts ? summaryTxs(db).filter(t => t.type === 'expense' && t.date >= start && t.date <= end && isSavingCat(db, t.category_id)).reduce((a, t) => a + t.amount, 0) : 0;
+    const spent = expense - outside, capBills = parts ? sum(unpaid.filter(b => !isSavingCat(db, b.category_id))) : allBills, cash = Math.max(0, total - reserved);
+    const left = daysBetween(now, end) + 1, rest = budget ? budget.amount - spent : null;
+    const free = Math.max(0, budget ? Math.min(rest - capBills, cash - bills) : cash - bills);
+    return { fund, held, reserved, total, budget, cash, bills, allBills, capBills, spent, outside, left, rest, free, perDay: Math.floor(free / left / 1000) * 1000 };
   }
   // Rincian jatah harian: [keterangan, nominal]
   function safeLines(x, goals) {
     const names = (goals || []).filter(g => x.held.includes(g.account_id) || g === x.fund).map(g => g.name).join(', ');
     return [['Saldo semua akun', x.total], ...(x.reserved ? [[`Disisihkan untuk ${names}`, -x.reserved]] : []), ['Tagihan belum dibayar', -x.bills],
-      ...(x.budget ? [['Batas: sisa anggaran setelah tagihan', x.rest - x.allBills]] : []), ['Bisa dibelanjakan', x.free], [`Per hari, untuk ${x.left} hari`, x.perDay]];
+      ...(x.budget ? [[`Batas: sisa ${x.budget.name} setelah tagihan`, x.rest - x.capBills]] : []), ['Bisa dibelanjakan', x.free], [`Per hari, untuk ${x.left} hari`, x.perDay]];
   }
   // Untuk ringkasan (bukan saldo): transfer ke akun target (+) atau keluar darinya (-) dibaca sebagai tabungan, bukan pemasukan/pengeluaran.
   // Talangan kantor memakai kolom tag (ikut tersinkron): 'talangan' pada biaya, 'cair' atau 'cair:<id pemasukan>' bila sudah diganti,
@@ -161,6 +189,29 @@
     while (left && pos < text.length) if (text[pos++] !== '.') left--;
     return { text, pos };
   }
+  // Nominal di form boleh berupa hitungan: 25.000+20.000. Kali dan bagi lebih dulu, hasil dibulatkan. Bisa negatif; null bila tidak valid.
+  function amountOf(text) {
+    let s = String(text).replace(/^\s*rp/i, '').replace(/\s/g, '').replace(/[*xX]/g, '×').replace(/[/:]/g, '÷').replace(/−/g, '-');
+    const minus = s[0] === '-'; if (minus) s = s.slice(1);
+    s = s.replace(/[-+×÷]$/, '');
+    const nums = s.split(/[-+×÷]/).map(parseAmount), ops = s.match(/[-+×÷]/g) || [];
+    if (nums.some(n => n === null)) return null;
+    const sums = [minus ? -nums[0] : nums[0]];
+    for (let i = 0; i < ops.length; i++) {
+      const n = nums[i + 1], last = sums.length - 1;
+      if (ops[i] === '×') sums[last] *= n; else if (ops[i] === '÷') { if (!n) return null; sums[last] /= n; } else sums.push(ops[i] === '-' ? -n : n);
+    }
+    const out = Math.round(sums.reduce((a, b) => a + b, 0));
+    return Math.abs(out) > 999999999999 ? null : out || 0;
+  }
+  // Titik ribuan untuk nominal yang boleh berisi tanda hitung
+  function groupMath(value, caret) {
+    const clean = v => v.replace(/[*xX]/g, '×').replace(/[/:]/g, '÷').replace(/−/g, '-').replace(/[^\d+×÷-]/g, '').replace(/[-+×÷]+(?=[-+×÷])/g, '').replace(/^[+×÷]/, '');
+    const text = clean(value).replace(/\d+/g, d => d.replace(/\B(?=(\d{3})+(?!\d))/g, '.'));
+    let left = clean(value.slice(0, caret)).length, pos = 0;
+    while (left && pos < text.length) if (text[pos++] !== '.') left--;
+    return { text, pos };
+  }
   // 50/30/20: Keinginan dan Tabungan didaftar, sisanya Kebutuhan
   const WANT_GROUPS = ['Shopping', 'Entertainment', 'Travel', 'Other Services'];
   const WANT_NAMES = ['Jajan', 'Coffee Shop', 'Restaurant', 'Fast Food', 'Food delivery', 'Alcoholic Beverages', 'Bakery & Cake Shop'];
@@ -216,6 +267,6 @@
   function splitTwins(txs, { date, account, total, mine }) {
     return txs.filter(t => t.type === 'expense' && !t.demo && t.date === date && t.account_id === account && !hasTag(t, 'teman') && (t.amount === total || (mine > 0 && t.amount === mine) || hasTag(t, 'mutasi:-' + total)));
   }
-  const api = { netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, friendPayments, friendMatches, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { spendCap, unpaidBills, routineDaily, forecast, budgetState, netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, friendPayments, friendMatches, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, amountOf, groupMath, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

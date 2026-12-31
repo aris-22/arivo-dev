@@ -105,7 +105,7 @@ window.Insights = function (ctx) {
           const old = ctx.db().budgets.find(b => b.scope === 'bucket' && b.name === name);
           await ctx.store().saveRow('budgets', { ...(old ? { id: old.id } : {}), scope: 'bucket', name, amount: Math.round(v * pct / 100) });
         }
-        $('ruleMsg').textContent = 'Tersimpan. Anggaran total Anda tidak diubah.'; refresh();
+        refresh(); ctx.done('Anggaran 50/30/20 tersimpan');
       } catch (e) { $('ruleMsg').textContent = 'Gagal menyimpan: ' + e.message; }
     };
   }

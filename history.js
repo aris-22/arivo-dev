@@ -102,8 +102,7 @@ window.TxPage = function (ctx) {
     $('range').textContent = f.range === 'period' ? '' : rangeText;
     $('txNext').disabled = f.shift >= 0;
     chips();
-    if (document.activeElement !== catInput) catInput.value = nameOf(ctx.db().categories, f.category);
-    catSuggest();
+    showCat();
     rows = filter();
     const ids = new Set(rows.map(t => t.id)), summed = Ledger.summaryTxs(ctx.db()).filter(t => ids.has(t.id));
     const total = type => summed.filter(t => t.type === type).reduce((a, t) => a + t.amount, 0), income = total('income'), expense = total('expense');
@@ -165,29 +164,19 @@ window.TxPage = function (ctx) {
     };
     return b;
   }));
-  const catInput = $('fCatQ');
   function usedCats() {
     const db = ctx.db(), used = new Set(db.transactions.map(t => t.category_id));
     return db.categories.filter(c => used.has(c.id)).sort((a, b) => a.name.localeCompare(b.name));
   }
-  function catSuggest() {
-    const box = $('catSuggest');
-    if (document.activeElement !== catInput) { box.replaceChildren(); return; }
-    const q = catInput.value.trim().toLowerCase();
-    const list = usedCats().filter(c => c.name.toLowerCase().includes(q)).slice(0, 12);
-    box.replaceChildren(...(list.length ? list.map(c => {
-      const b = el('button', '', c.name + (c.kind === 'income' ? ' · masuk' : ' · keluar'));
-      b.type = 'button'; b.onmousedown = e => e.preventDefault(); b.onclick = () => pickCat(c.id); return b;
-    }) : [el('span', 'mute', 'Tidak ada kategori cocok')]));
+  // Filter kategori memakai daftar yang sama dengan form; hanya kategori yang pernah dipakai
+  function showCat() {
+    const c = ctx.db().categories.find(x => x.id === f.category), b = $('fCatBtn');
+    b.replaceChildren(...(c ? [ctx.pilih.catItem(c).icon()] : []), el('span', '', c ? c.name : 'Semua kategori'));
   }
-  function pickCat(id) { f.category = id; catInput.value = nameOf(ctx.db().categories, id); catInput.blur(); limit = 100; render(); }
-  catInput.oninput = () => { f.category = ''; limit = 100; render(); };
-  catInput.onblur = () => {
-    const typed = catInput.value.trim().toLowerCase(), was = f.category, shown = catInput.value;
-    const hit = usedCats().find(c => c.name.toLowerCase() === typed);
-    if (hit) f.category = hit.id; else if (!typed) f.category = ''; else if (!f.category) catInput.value = '';
-    catInput.value = nameOf(ctx.db().categories, f.category);
-    if (f.category !== was || catInput.value !== shown) render(); else catSuggest();
+  $('fCatBtn').onclick = () => {
+    const list = usedCats(), of = kind => ctx.pilih.often(list.filter(c => c.kind === kind).map(ctx.pilih.catItem));
+    const all = { id: 'semua', name: 'Semua kategori', group: '', icon: () => el('span', 'pickIcon', '⋯') };
+    ctx.pilih.open({ title: 'Filter kategori', value: f.category || 'semua', groups: [['', [all]], ['Keluar', of('expense')], ['Masuk', of('income')]], pick: id => { f.category = id === 'semua' ? '' : id; limit = 100; render(); } });
   };
   for (const [key, id] of Object.entries(FIELDS)) $(id).oninput = $(id).onchange = () => { if (f[key] === $(id).value) return; f[key] = $(id).value; limit = 100; render(); }; // tanpa perubahan tidak digambar ulang, supaya ketukan pertama tidak hilang
   $('txPrev').onclick = () => { f.shift--; limit = 100; render(); };

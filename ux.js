@@ -5,13 +5,14 @@ window.UX = function (ctx) {
 
   // ---------- pesan singkat dengan tombol Urungkan
   let timer = 0;
-  function toast(text, undo, ms) {
+  function toast(text, undo, ms, next) { // next: [teks tombol, aksi]
     const box = $('toast'); box.replaceChildren(el('span', '', text));
     if (undo) {
       const b = el('button', '', 'Urungkan'); b.type = 'button';
       b.onclick = async () => { box.classList.remove('on'); try { await undo(); ctx.refresh(); toast('Dibatalkan'); } catch (e) { toast('Gagal: ' + e.message); } };
       box.append(b);
     }
+    if (next) { const b = el('button', '', next[0]); b.type = 'button'; b.onclick = () => { box.classList.remove('on'); next[1](); }; box.append(b); }
     box.classList.add('on'); clearTimeout(timer); timer = setTimeout(() => box.classList.remove('on'), ms || (undo ? 6000 : 2500));
   }
   // ---------- hapus satu atau banyak transaksi, selalu dengan konfirmasi
@@ -78,18 +79,6 @@ window.UX = function (ctx) {
     row.addEventListener('click', e => { if (moved) { e.stopImmediatePropagation(); moved = false; } }, true);
     return wrap;
   }
-
-  // ---------- nominal cepat
-  $('quick').replaceChildren(...[1000, 5000, 10000, 20000, 50000, 0].map(n => {
-    const b = el('button', 'mini', n ? `+${n / 1000}rb` : 'C'); b.type = 'button';
-    if (!n) b.setAttribute('aria-label', 'Kosongkan nominal');
-    b.onclick = () => {
-      const now = Ledger.parseAmount($('amount').value.trim()) || 0;
-      $('amount').value = n ? (now + n).toLocaleString('id-ID') : '';
-      $('amount').dispatchEvent(new Event('input'));
-    };
-    return b;
-  }));
 
   // ---------- angka total bergerak dari nilai lama ke nilai baru
   const last = {}, run = {};
