@@ -33,8 +33,8 @@ window.Manage = function (ctx) {
     try { await fn(); ctx.changed(); } catch (e) { say('Gagal: ' + e.message); }
   }
   const face = (id, text) => { const x = table() === 'accounts' ? ctx.pilih.acc(id) : ctx.pilih.cat(id); return x && { ...x, name: text }; };
-  ctx.pilih.attach($('mItem'), { title: 'Pilih yang dikelola', search: 'Cari nama', field: true, item: face });
-  ctx.pilih.attach($('mTarget'), { title: 'Pindahkan catatan ke', search: 'Cari nama', field: true, item: face });
+  ctx.pilih.attach($('mItem'), { title: 'Select Item', search: 'Cari nama', field: true, item: face });
+  ctx.pilih.attach($('mTarget'), { title: 'Move Records To', search: 'Cari nama', field: true, item: face });
   $('manageBtn').onclick = () => { $('manageBox').classList.toggle('hide'); say(''); fill(); };
   $('mKind').onchange = () => { say(''); fill(); };
   $('mItem').onchange = () => { say(''); pick(); };

@@ -1,0 +1,23 @@
+// Susunan halaman: urutan Assets, tab Reports di HP, dan daftar Settings
+(() => {
+  const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x) e.textContent = x; return e; };
+  const acc = $('assetAccounts'), head = acc.previousElementSibling; $('allocWrap').after(head, acc);
+  const MAP = { 'Insights': 'sum', 'Spending Pace': 'sum', 'Spending Calendar': 'pat', 'Daily Pattern': 'pat', 'Category Movers': 'pat', '6-Month Trend': 'pat', 'Cash Flow': 'det', 'Breakdown': 'det', 'Top Transactions': 'det' };
+  const mark = () => document.querySelectorAll('#report .sec').forEach(s => { s.dataset.rs = MAP[(s.querySelector('h2') || {}).textContent] || 'det'; }); mark(); setTimeout(mark, 0); new MutationObserver(mark).observe($('report'), { childList: true, subtree: true });
+  const tabs = el('div', 'tabs three'); tabs.id = 'repTabs';
+  const go = v => { $('report').dataset.tab = v; [...tabs.children].forEach(b => { b.classList.toggle('on', b.dataset.v === v); b.setAttribute('aria-pressed', b.dataset.v === v); }); dispatchEvent(new Event('resize')); };
+  [['sum', 'Summary'], ['pat', 'Patterns'], ['det', 'Details']].forEach(([v, x]) => { const b = el('button', '', x); b.type = 'button'; b.dataset.v = v; b.onclick = () => { go(v); scrollTo(0, 0); }; tabs.append(b); });
+  $('cards').before(tabs); go('sum');
+  const I = { palette: 'M12 4a8 8 0 1 0 0 16c1.5 0 2-1 1.5-2-.6-1.300.3-2.500 1.700-2.500H17a3.500 3.500 0 0 0 3.500-3.500C20.500 7.500 16.700 4 12 4z', cal: 'M5 6h14v14H5zM5 10h14M9 4v4M15 4v4', wallet: 'M4 7h15v12H4zM4 7l11-3v3M15 13h1', tag: 'M4 4h8l8 8-8 8-8-8zM8 8h.01', img: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4', sync: 'M5 12a7 7 0 0 1 12-5l2 2M19 12a7 7 0 0 1-12 5l-2-2M19 4v5h-5M5 20v-5h5', file: 'M7 3h7l4 4v14H7zM14 3v4h4', phone: 'M8 3h8v18H8zM11 18h2', bill: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', people: 'M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM3 20c0-4 2-6 6-6s6 2 6 6M16 11a3 3 0 0 0 0-6M17 14c3 .5 4 2.500 4 6', scale: 'M12 4v16M7 20h10M5 8h14M5 8l-2 6h4zM19 8l-2 6h4z', bell: 'M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4' };
+  const svg = d => { const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.7'); s.setAttribute('aria-hidden', 'true'); const q = document.createElementNS(s.namespaceURI, 'path'); q.setAttribute('d', d); s.append(q); return s; };
+  const row = (node, icon, title, sub) => { const x = el('span', 'tx', title); if (sub) x.append(el('small', '', sub)); node.replaceChildren(svg(I[icon]), x); node.classList.remove('btn', 'pri'); node.classList.add('setRow'); node.removeAttribute('style'); return node; };
+  const box = (...n) => { const b = el('div', 'card setGroup'); b.append(...n); return b; }, h = t => [...document.querySelectorAll('#settings h2')].find(x => x.textContent.trim() === t);
+  const pay = el('label', 'setRow val'), px = el('span', 'tx', 'Tanggal gajian'); px.append(el('small', '', 'Awal periode di semua halaman')); pay.append(svg(I.cal), px, $('payday'));
+  const th = $('theme'), thBox = th.closest('.card'), payBox = h('Pay Period').nextElementSibling; h('Appearance').textContent = 'General'; const tr = el('button', 'setRow'); tr.type = 'button'; const paint = () => row(tr, 'palette', 'Tema', document.documentElement.dataset.theme === 'dark' ? 'Gelap' : 'Terang'); paint(); tr.onclick = () => { th.click(); paint(); };
+  thBox.replaceWith(box(tr, pay)); th.style.display = 'none'; $('settings').append(th); h('Pay Period').remove(); payBox.remove();
+  const A = h('Accounts & Categories'); A.after(box(row($('showAcc'), 'wallet', 'Tambah akun'), row($('manageBtn'), 'tag', 'Kelola akun & kategori', 'Ubah nama, sembunyikan, gabungkan'), row($('logoBtn'), 'img', 'Logo bank & merchant')));
+  const D = h('Data & Sync'), mode = $('mode'); const sy = row($('syncBtn'), 'sync', 'Google Sheets & email bank', ' '), st = sy.querySelector('small'); const say = () => { st.textContent = mode.textContent; }; say(); new MutationObserver(say).observe(mode, { childList: true, characterData: true, subtree: true }); mode.style.display = 'none';
+  D.after(box(sy, row($('ioBtn'), 'file', 'Impor & ekspor', 'CSV dan cadangan'), row($('phoneBtn'), 'phone', 'Catat GoPay dari iPhone', 'Lewat Shortcut')));
+  const R = h('Reminders'); R.after(box(row($('claimBtn'), 'bill', 'Talangan kantor'), row($('oweBtn'), 'people', 'Patungan belum dibayar'), row($('checkBtn'), 'scale', 'Cek saldo mingguan'), row($('dailyCal'), 'bell', 'Pengingat malam 21.45', 'Google Calendar')));
+
+})();

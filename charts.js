@@ -158,16 +158,16 @@
   }
 
   // Rata-rata belanja rutin per hari dalam seminggu
-  function weekdays(box, out, avg, rp) { // avg: 7 angka mulai Senin
+  function weekdays(box, out, avg, rp, seen) { // avg: 7 angka mulai Senin; seen: berapa kali hari itu sudah lewat
     box.replaceChildren();
-    const names = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'], max = Math.max(1, ...avg), top = avg.indexOf(Math.max(...avg));
+    const names = ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu'], max = Math.max(1, ...avg), top = avg.indexOf(Math.max(...avg)), sure = !seen || seen[top] >= 3;
     avg.forEach((v, i) => {
-      const col = document.createElement('button'); col.type = 'button'; col.className = 'wd' + (i === top && v ? ' top' : ''); box.append(col);
+      const col = document.createElement('button'); col.type = 'button'; col.className = 'wd' + (i === top && v && sure ? ' top' : ''); box.append(col);
       div(col, 'val', v ? short(Math.round(v)) : '-'); const area = div(col, 'col'); div(area, '').style.height = v / max * 100 + '%'; div(col, 'name', names[i].slice(0, 3));
       col.setAttribute('aria-label', `${names[i]}: ${rp(Math.round(v))}`);
       col.onclick = () => { out.textContent = `${names[i]}: rata-rata ${rp(Math.round(v))}`; };
     });
-    out.textContent = avg[top] ? `${names[top]} paling boros, rata-rata ${rp(Math.round(avg[top]))}` : 'Belum ada belanja rutin.';
+    out.textContent = avg[top] && !sure ? 'Pola terlihat setelah 3 minggu berjalan.' : avg[top] ? `${names[top]} paling boros, rata-rata ${rp(Math.round(avg[top]))}` : 'Belum ada belanja rutin.';
   }
 
   window.Charts = { movers, weekdays, icon, calendar, donut, cumulative, trend, sample, short };

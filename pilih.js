@@ -56,7 +56,7 @@ window.Pilih = function (ctx) {
   }
   const byGroup = (items, top) => {
     const m = new Map(); items.forEach(x => { if (!m.has(x.group)) m.set(x.group, []); m.get(x.group).push(x); });
-    return [...(top && top.length ? [['Sering dipakai', top]] : []), ...m];
+    return [...(top && top.length ? [['Frequent', top]] : []), ...m];
   };
 
   const via = {}; // via[id select]: cara lain membuka daftarnya, mengembalikan true bila dipakai

@@ -173,7 +173,7 @@ window.TxPage = function (ctx) {
     const P = ctx.pilih, list = usedCats(), of = kind => P.often(list.filter(c => c.kind === kind).map(P.catItem), t => t.type === kind ? 1 : 0), out = of('expense'), income = of('income');
     const items = f.type === 'income' ? income.concat(out) : out.concat(income), set = id => { f.category = id === 'semua' || id === f.category ? '' : id; limit = 100; render(); }; // ketuk lagi untuk melepas
     const all = { id: 'semua', name: 'Semua kategori', group: '', icon: () => el('span', 'pickIcon', '⋯') };
-    P.tiles($('fCatTiles'), items, f.category, 4, set, () => P.open({ title: 'Filter kategori', value: f.category || 'semua', groups: [['', [all]], ['Keluar', out], ['Masuk', income]], pick: id => { if (id !== f.category) set(id); } }));
+    P.tiles($('fCatTiles'), items, f.category, 4, set, () => P.open({ title: 'Filter Category', value: f.category || 'semua', groups: [['', [all]], ['Keluar', out], ['Masuk', income]], pick: id => { if (id !== f.category) set(id); } }));
   }
   for (const [key, id] of Object.entries(FIELDS)) $(id).oninput = $(id).onchange = () => { if (f[key] === $(id).value) return; f[key] = $(id).value; limit = 100; render(); }; // tanpa perubahan tidak digambar ulang, supaya ketukan pertama tidak hilang
   $('txPrev').onclick = () => { f.shift--; limit = 100; render(); };

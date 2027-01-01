@@ -6,7 +6,7 @@ window.Split = function (ctx) {
   const button = (cls, text, run) => { const b = el('button', cls, text); b.type = 'button'; b.onclick = run; return b; };
   const labeled = (text, node) => { const l = el('label', '', text); l.append(node); return l; };
   const accountSelect = (value, run) => { const s = el('select'); s.append(...ctx.db().accounts.map(a => new Option(a.name, a.id))); s.value = value; s.onchange = () => run(s.value); return s; };
-  const accountField = (text, value, run) => ctx.pilih.account(labeled(text, accountSelect(value, run)).querySelector('select'), text);
+  const accountField = (text, value, run) => ctx.pilih.account(labeled(text, accountSelect(value, run)).querySelector('select'), /^Kembalian/.test(text) ? 'Change Paid From' : 'Received In');
   let note = '', friends = [], draft = null, even = true, fromForm = false;
 
   // ---------- isi patungan
@@ -52,7 +52,7 @@ window.Split = function (ctx) {
     const line = (text, amount, cls) => { const l = el('div', 'line'); l.append(el('span', '', text), el('span', 'num ' + (cls || ''), rp(amount))); return l; };
     const rows = [line('Jatah Anda (Keluar)', p.mine, 'out'), ...p.moves.map(m => line(`Transfer ${nameOf(db.accounts, m.from)} → ${nameOf(db.accounts, m.to)}`, m.amount)), ...p.owed.map(o => line(`${o.name} belum bayar`, o.amount))];
     const change = Object.entries(p.change).filter(([, v]) => v).map(([id, v]) => `${nameOf(db.accounts, id)} ${v > 0 ? '+' : ''}${rp(v)}`).join(' · ');
-    box.replaceChildren(el('b', '', 'Yang akan dicatat'), ...rows, el('div', 'mute', 'Perubahan saldo: ' + (change || 'tidak ada')));
+    box.replaceChildren(el('b', '', 'Summary'), ...rows, el('div', 'mute', 'Perubahan saldo: ' + (change || 'tidak ada')));
     const hit = matched(p); if (hit.length) box.append(el('div', 'near', `${hit.length} draf email yang cocok ikut ditutup.`));
   }
   // Peringatan catatan ganda; hilang begitu isian diubah
@@ -66,7 +66,7 @@ window.Split = function (ctx) {
   const bankLines = p => p.lines.filter(l => l.account !== cash());
   const matched = p => ctx.drafts().match(bankLines(p), $('splitDate').value).filter(x => x !== draft);
 
-  ctx.pilih.attach($('splitCat'), { title: 'Kategori patungan', item: ctx.pilih.cat, freq: true, top: list => ctx.pilih.often(list, t => t.type === 'expense' ? 1 : 0) });
+  ctx.pilih.attach($('splitCat'), { title: 'Split Category', item: ctx.pilih.cat, freq: true, top: list => ctx.pilih.often(list, t => t.type === 'expense' ? 1 : 0) });
   function open(seed) {
     const db = ctx.db(); draft = seed.draft || null; fromForm = !!seed.form; even = true;
     $('splitTotal').value = seed.amount ? seed.amount.toLocaleString('id-ID') : ''; $('splitDate').value = seed.date || today(); $('splitName').value = seed.vendor || '';
@@ -184,7 +184,7 @@ window.Split = function (ctx) {
     if (ev.key === 'Escape' && top) { ev.stopPropagation(); top.classList.add('hide'); }
   }, true);
   function renderBanner() {
-    const list = Ledger.friendPending(ctx.db().transactions); $('oweBanner').classList.toggle('hide', !list.length);
+    const list = Ledger.friendPending(ctx.db().transactions); $('oweBanner').classList.add('hide');
     $('oweBanner').textContent = `👥 Teman belum bayar: ${rp(sum(list))} · ${list.length} orang`;
   }
   return { quick, open, renderBanner, pay: openOwed, paymentOf, settle };

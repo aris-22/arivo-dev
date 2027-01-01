@@ -83,6 +83,7 @@ window.Importer = function (ctx) {
     const db = ctx.db(), top = $('draftList').scrollTop;
     $('draftOpen').classList.toggle('hide', !list.length);
     $('draftOpen').textContent = `📝 ${list.length} draf menunggu, buka`;
+    $('draftLine').classList.toggle('hide', !list.length); $('draftLine').firstChild.textContent = `${list.length} draf menunggu`; $('fab').dataset.n = list.length;
     $('draftDrop').textContent = 'Buang semua';
     if (!list.length) show(false);
     $('draftList').replaceChildren(...list.map(x => {
@@ -96,10 +97,10 @@ window.Importer = function (ctx) {
       }));
       const accounts = db.accounts.map(a => [a.id, a.name]);
       const low = el('div', 'searchRow');
-      low.append(ctx.pilih.account(select(accounts, x.account_id, 'Akun', v => x.account_id = v), 'Akun'), ...(x.type === 'transfer' ? [ctx.pilih.account(select(accounts, x.to_account_id, 'Ke akun', v => x.to_account_id = v), 'Ke akun')] : []));
+      low.append(ctx.pilih.account(select(accounts, x.account_id, 'Akun', v => x.account_id = v), 'Account'), ...(x.type === 'transfer' ? [ctx.pilih.account(select(accounts, x.to_account_id, 'Ke akun', v => x.to_account_id = v), 'To Account')] : []));
       card.append(top, mid, low);
       if (x.type !== 'transfer') card.append(ctx.pilih.attach(select(db.categories.filter(c => c.kind === x.type && (!c.hidden || c.id === x.category_id)).map(c => [c.id, c.name]), x.category_id, 'Kategori', v => x.category_id = v),
-        { title: 'Kategori', item: ctx.pilih.cat, freq: true, top: rows => ctx.pilih.often(rows, t => t.type === x.type ? 1 : 0) }));
+        { title: 'Category', item: ctx.pilih.cat, freq: true, top: rows => ctx.pilih.often(rows, t => t.type === x.type ? 1 : 0) }));
       const hints = (x.hints || []).filter(h => db.categories.some(c => c.id === h.category_id && c.kind === x.type));
       if (x.learned) card.append(el('div', 'mute', '✓ Diisi sesuai pilihan Anda sebelumnya'));
       if (hints.length) {
@@ -130,6 +131,7 @@ window.Importer = function (ctx) {
   }
   $('shotBtn').onclick = () => $('shots').click();
   $('shots').onchange = () => { const files = [...$('shots').files]; if (files.length) read(files); };
+  $('draftLine').onclick = () => { if (document.activeElement) document.activeElement.blur(); render(); show(true); };
   $('draftOpen').onclick = () => { render(); show(true); };
   $('draftClose').onclick = () => show(false);
   $('draftSheet').onclick = ev => { if (ev.target === $('draftSheet')) show(false); };
@@ -159,9 +161,10 @@ window.Importer = function (ctx) {
         if (x.raw && x.category_id) { aliases[x.raw.toLowerCase()] = { vendor: x.vendor, category_id: x.category_id }; keep(ALIASES, aliases); }
         list.splice(list.indexOf(x), 1); keep(KEY, list);
       }
-      list = []; keep(KEY, list); keep(METHODS, methods); say(`${chosen.length} transaksi tersimpan.`);
+      keep(KEY, list); keep(METHODS, methods); say(`${chosen.length} transaksi tersimpan.`);
     } catch (e) { say('Gagal menyimpan: ' + e.message); }
     render(); ctx.refresh(chosen.map(x => x.date).sort().pop());
+    if (ctx.saved && chosen.every(x => !list.includes(x))) { show(false); ctx.saved(chosen.length, list.length); }
   };
   render();
   return {

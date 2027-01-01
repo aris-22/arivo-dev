@@ -1,4 +1,22 @@
 // Beranda: total saldo, ringkasan per hari/minggu/bulan, tagihan, dan insight.
+// Rincian "Aman dibelanjakan per hari", dipakai Beranda dan Reports. Batas yang dipakai terbuka, satunya satu baris yang bisa diketuk.
+window.SafeInfo = (() => {
+  let open = false;
+  return (x, goals, { el, rp, moved }) => {
+    const { used, other, perDay, days } = Ledger.safeParts(x, goals);
+    const line = (name, v, cls) => { const l = el('div', 'line' + (cls ? ' ' + cls : '')); l.append(el('span', '', name), el('span', 'num', rp(v))); return l; };
+    const out = [];
+    if (other) out.push(el('div', 'safeTitle', used.title));
+    if (other && used.key === 'cash') out.push(el('div', 'safeWarn', used.left <= 0 ? '⚠️ Saldo di luar tabungan habis, walau anggaran masih ada' : '⚠️ Dibatasi saldo, bukan anggaran'));
+    out.push(...used.rows.map(r => line(...r)), line(used.name, used.left, 'sum' + (used.left < 0 ? ' out' : '')), line(`Per hari, untuk ${days} hari`, perDay, 'sum'));
+    if (!other) return out;
+    const more = el('details', 'safeMore'), head = el('summary'), right = el('span', 'num', rp(other.left));
+    if (other.key === 'cash') right.append(el('span', 'in', ' · cukup'));
+    head.append(el('span', '', other.name), right); more.append(head, ...other.rows.map(r => line(...r))); more.open = open;
+    more.ontoggle = () => { open = more.open; if (moved) moved(); };
+    return [...out, more];
+  };
+})();
 window.Home = function (ctx) {
   const { $, el, rp } = ctx;
   const fmt = (d, o) => new Date(d + 'T00:00').toLocaleDateString('id-ID', o);
@@ -85,13 +103,12 @@ window.Home = function (ctx) {
     top.type = 'button'; top.setAttribute('aria-expanded', openSafe); top.setAttribute('aria-controls', 'safeInfo'); info.id = 'safeInfo';
     label.append(el('div', 'mute', over ? '⚠️ Lewat anggaran' : 'Aman dibelanjakan per hari'), el('div', 'big', rp(over ? -rest : perDay)));
     top.append(label, el('span', 'mute heroMore', `${left} hari lagi`));
-    info.append(...Ledger.safeLines(safe, db.goals).map(([name, v]) => { const l = el('div', 'line'); l.append(el('span', '', name), el('span', 'num', rp(v))); return l; }));
+    info.append(...SafeInfo(safe, db.goals, { el, rp, moved: () => fit() }));
     top.onclick = () => { openSafe = !openSafe; info.classList.toggle('hide', !openSafe); top.setAttribute('aria-expanded', openSafe); fit(); };
     const parts = [top];
     if (budget) {
       const meter = el('div', 'meter'), fill = el('i', over ? 'over' : '');
       fill.style.width = Math.min(safe.spent / budget.amount, 1) * 100 + '%'; meter.append(fill);
-      info.append(el('div', 'mute', `Terpakai ${rp(safe.spent)} dari ${budget.name} ${rp(budget.amount)} (${Math.round(safe.spent / budget.amount * 100)}%)`));
       parts.push(meter);
     }
     $('homeHero').replaceChildren(...parts, info);

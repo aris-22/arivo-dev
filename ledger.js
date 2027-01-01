@@ -77,9 +77,17 @@
   // Belanja rutin per hari: tanpa sewa, dana darurat, dan pembayaran tagihan (tagihan dihitung sendiri)
   const isRoutine = (db, t) => t.type === 'expense' && !t.bill_id && !['Rent', 'Emergency Fund'].includes((db.categories.find(c => c.id === t.category_id) || {}).name);
   const routineDaily = (db, list, elapsed) => elapsed ? list.filter(t => isRoutine(db, t)).reduce((x, t) => x + t.amount, 0) / elapsed : 0;
+  const median = a => { const s = [...a].sort((x, y) => x - y); return s.length ? s[s.length >> 1] : 0; };
+  // Laju belanja rutin: transaksi jauh di atas kebiasaan dianggap sekali saja, dan 10 hari pertama dicampur laju periode lalu
+  function steadyDaily(db, list, elapsed, start) {
+    const from = addDays(start, -30), before = summaryTxs(db).filter(t => t.date >= from && t.date < start && isRoutine(db, t)), now = list.filter(t => isRoutine(db, t));
+    const cap = Math.max(100000, 5 * median((before.length >= 10 ? before : now).map(t => t.amount))), sum = l => l.filter(t => t.amount < cap).reduce((x, t) => x + t.amount, 0);
+    const w = before.length >= 10 ? Math.min(1, elapsed / 10) : 1;
+    return { daily: (elapsed ? w * sum(now) / elapsed : 0) + (1 - w) * sum(before) / 30, big: now.filter(t => t.amount >= cap) };
+  }
   // Perkiraan akhir periode, dipakai Reports dan Budget. list = pengeluaran periode ini.
   function forecast(db, list, now, start, end) {
-    const elapsed = daysBetween(start, now) + 1, left = daysBetween(now, end), daily = routineDaily(db, list, elapsed);
+    const elapsed = daysBetween(start, now) + 1, left = daysBetween(now, end), daily = steadyDaily(db, list, elapsed, start).daily;
     const spent = list.filter(t => t.type === 'expense').reduce((x, t) => x + t.amount, 0), bills = unpaidBills(db, end).reduce((x, u) => x + u.bill.amount, 0);
     return { daily, total: Math.round((spent + bills + daily * left) / 1000) * 1000 };
   }
@@ -88,7 +96,7 @@
   function budgetState(db, amount, list, bills, now, start, end) {
     const sum = l => l.reduce((x, t) => x + t.amount, 0), used = sum(list), due = sum(bills), loose = list.filter(t => isRoutine(db, t)), flex = sum(loose);
     const elapsed = daysBetween(start, now) + 1, time = elapsed / (daysBetween(start, end) + 1), room = amount - (used - flex) - due, rest = amount - used - due;
-    const pace = room > 0 ? flex / room : 0, state = used > amount ? 'over' : rest < 0 ? 'bills' : elapsed >= 3 && loose.length > 1 && pace > time + .15 ? 'fast' : !flex && used ? 'paid' : used / amount >= .8 ? 'late' : 'ok';
+    const big = sum(steadyDaily(db, list, elapsed, start).big), pace = room - big > 0 ? (flex - big) / (room - big) : 0, state = used > amount ? 'over' : rest < 0 ? 'bills' : elapsed >= 3 && loose.length > 1 && pace > time + .15 ? 'fast' : !flex && used ? 'paid' : used / amount >= .8 ? 'late' : 'ok';
     return { used, due, rest, time, pace, state, perDay: Math.max(0, Math.floor(rest / (daysBetween(now, end) + 1) / 1000) * 1000) };
   }
   // Aman dibelanjakan per hari (dipakai Beranda dan Reports): saldo di luar semua akun target, dikurangi tagihan yang belum
@@ -117,11 +125,16 @@
     const free = Math.max(0, budget ? Math.min(rest - capBills, cash - bills) : cash - bills);
     return { fund, held, reserved, total, budget, cash, bills, allBills, capBills, spent, outside, left, rest, free, perDay: Math.floor(free / left / 1000) * 1000 };
   }
-  // Rincian jatah harian: [keterangan, nominal]
-  function safeLines(x, goals) {
+  // Rincian jatah harian. Ada dua batas, saldo dan anggaran; yang lebih kecil dipakai (used), satunya jadi pembanding (other).
+  function safeParts(x, goals) {
     const names = (goals || []).filter(g => x.held.includes(g.account_id) || g === x.fund).map(g => g.name).join(', ');
-    return [['Saldo semua akun', x.total], ...(x.reserved ? [[`Disisihkan untuk ${names}`, -x.reserved]] : []), ['Tagihan belum dibayar', -x.bills],
-      ...(x.budget ? [[`Batas: sisa ${x.budget.name} setelah tagihan`, x.rest - x.capBills]] : []), ['Bisa dibelanjakan', x.free], [`Per hari, untuk ${x.left} hari`, x.perDay]];
+    const cash = { key: 'cash', title: 'Limited by Balance', name: 'Saldo tersedia', left: x.total - x.reserved - x.bills,
+      rows: [['Saldo semua akun', x.total], ...(x.reserved ? [[`Disisihkan untuk ${names}`, -x.reserved]] : []), ...(x.bills ? [['Tagihan belum dibayar', -x.bills]] : [])] };
+    if (!x.budget) return { used: cash, other: null, perDay: x.perDay, days: x.left };
+    const plan = { key: 'budget', title: 'Limited by Budget', name: 'Sisa anggaran', left: x.rest - x.capBills,
+      rows: [[x.budget.name.replace(/^a/, 'A'), x.budget.amount], [`Sudah terpakai (${Math.round(x.spent / x.budget.amount * 100)}%)`, -x.spent], ...(x.capBills ? [['Tagihan belum dibayar', -x.capBills]] : [])] };
+    const short = cash.left < plan.left;
+    return { used: short ? cash : plan, other: short ? plan : cash, perDay: x.perDay, days: x.left };
   }
   // Untuk ringkasan (bukan saldo): transfer ke akun target (+) atau keluar darinya (-) dibaca sebagai tabungan, bukan pemasukan/pengeluaran.
   // Talangan kantor memakai kolom tag (ikut tersinkron): 'talangan' pada biaya, 'cair' atau 'cair:<id pemasukan>' bila sudah diganti,
@@ -267,6 +280,6 @@
   function splitTwins(txs, { date, account, total, mine }) {
     return txs.filter(t => t.type === 'expense' && !t.demo && t.date === date && t.account_id === account && !hasTag(t, 'teman') && (t.amount === total || (mine > 0 && t.amount === mine) || hasTag(t, 'mutasi:-' + total)));
   }
-  const api = { spendCap, unpaidBills, routineDaily, forecast, budgetState, netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, friendPayments, friendMatches, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, amountOf, groupMath, groupTyping, goalSaved, safeDaily, safeLines, periodOf, periodRange, billDues, daysBetween, addDays };
+  const api = { steadyDaily, spendCap, unpaidBills, routineDaily, forecast, budgetState, netSaving, fundAccountId, summaryTxs, isClaim, pendingClaims, friendPending, officePending, evenShare, splitPlan, splitTwins, friendPayments, friendMatches, bucketOf, recurring, balances, monthSummary, breakdown, shiftMonth, change, parseAmount, amountOf, groupMath, groupTyping, goalSaved, safeDaily, safeParts, periodOf, periodRange, billDues, daysBetween, addDays };
   if (typeof module !== 'undefined') module.exports = api; else root.Ledger = api;
 })(this);

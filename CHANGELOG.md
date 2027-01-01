@@ -1,5 +1,16 @@
 # Riwayat perubahan
 
+## 1.16.0 (2 Jan 2027)
+
+- Draf ada di tombol + dan di atas form catat. Draf yang tidak dicentang tetap tersimpan.
+- Talangan kantor, patungan yang belum dibayar, dan tagihan berkumpul di lonceng dengan angka.
+- Bills: nominal, akun, dan tanggal bisa diubah saat membayar, dan pembayaran bisa diurungkan.
+- Perkiraan akhir lebih tepat: belanja besar sekali tidak lagi dikalikan sisa hari.
+- Aman dibelanjakan per hari: rinciannya menunjukkan batas yang dipakai, saldo atau anggaran.
+- Reports di HP dibagi tiga tab. Budget, Assets, dan Settings disusun ulang.
+- Nominal jutaan di form catat tidak lagi terpotong.
+- Semua judul memakai bahasa Inggris.
+
 ## 1.15.2 (1 Jan 2027)
 
 - Draf yang tidak dicentang kembali tampil utuh dan bisa dipilih.

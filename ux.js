@@ -34,7 +34,7 @@ window.UX = function (ctx) {
     const name = (l, id) => (l.find(x => x.id === id) || {}).name || '', day = d => new Date(d + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' });
     const title = t => t.type === 'transfer' ? `${name(db.accounts, t.account_id)} → ${name(db.accounts, t.to_account_id)}` : t.vendor || name(db.categories, t.category_id) || (t.type === 'adjust' ? 'Penyesuaian' : 'Tabungan');
     const line = t => { const l = el('div', 'line'), minus = t.type === 'expense' || t.amount < 0; l.append(el('span', '', [day(t.date), title(t), t.type === 'transfer' ? '' : name(db.accounts, t.account_id)].filter(Boolean).join(' · ')), el('span', 'num', (t.type === 'transfer' || t.type === 'save' ? '' : minus ? '-' : '+') + rp(Math.abs(t.amount)))); return l; };
-    $('delTitle').textContent = n > 1 ? `Hapus ${n} transaksi?` : 'Hapus transaksi ini?';
+    $('delTitle').textContent = n > 1 ? `Delete ${n} Transactions?` : 'Delete This Transaction?';
     $('delList').replaceChildren(...chosen.slice(0, 5).map(line), ...(n > 5 ? [el('div', 'mute', `dan ${n - 5} transaksi lain`)] : []));
     const back = db.transactions.filter(t => !ids.has(t.id) && t.type === 'expense' && (t.tags || []).some(x => x.startsWith('cair:') && ids.has(x.slice(5)))), friend = back.filter(t => t.tags.includes('teman')), office = back.length - friend.length;
     $('delNote').replaceChildren(...(extra.length ? [el('b', '', 'Pembayaran teman ikut dihapus:'), ...extra.map(line)] : []),

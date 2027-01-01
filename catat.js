@@ -26,9 +26,9 @@ window.Catat = function (ctx) {
   const choose = id => value => { $(id).value = value; $(id).dispatchEvent(new Event('change', { bubbles: true })); $('msg').textContent = ''; };
   const targets = () => ctx.db().accounts.filter(a => a.id !== $('account').value);
   const groups = () => [...$('category').querySelectorAll('optgroup')].map(g => [g.label, [...g.querySelectorAll('option')].map(o => P.cat(o.value)).filter(Boolean)]);
-  const searchCats = () => { $('amount').blur(); P.open({ title: 'Semua kategori', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } }); };
+  const searchCats = () => { $('amount').blur(); P.open({ title: 'All Categories', groups: groups(), value: $('category').value, pick: choose('category'), extra: { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') } }); };
   const allCats = () => dek.open('cat') || searchCats();
-  const allTargets = () => dek.open('to') || P.open({ title: 'Transfer ke', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
+  const allTargets = () => dek.open('to') || P.open({ title: 'Transfer To', search: 'Cari akun', groups: [['', targets().map(P.accItem)]], value: $('to').value, pick: choose('to') });
   const dek = Dek({ $, el, pilih: P, panel, rp: ctx.rp, db: ctx.db, today: ctx.today, type: ctx.type, editing: ctx.editing, split: ctx.split, choose, groups, targets, search: searchCats, sync: () => sync() });
   P.via.account = () => dek.open('acc');
   const count = () => roomy.matches ? 9 : 4;
@@ -72,7 +72,7 @@ window.Catat = function (ctx) {
   function showAmount() {
     const raw = $('amount').value, math = hasMath(raw), part = math ? Ledger.amountOf(raw.replace(/[-+×÷]+$/, '')) : null, box = $('amount').closest('.amtBox');
     $('amtSize').textContent = raw || '0'; box.classList.toggle('math', math);
-    const big = math ? (part === null ? '–' : Math.abs(part).toLocaleString('id-ID')) : raw; box.classList.toggle('long', big.length > 9);
+    const big = math ? (part === null ? '–' : Math.abs(part).toLocaleString('id-ID')) : raw; box.classList.toggle('long', big.length > 8);
     $('amtCalc').replaceChildren(...(math ? [el('small', '', part < 0 ? '-Rp' : 'Rp'), big] : []));
   }
   $('amount').addEventListener('input', showAmount);

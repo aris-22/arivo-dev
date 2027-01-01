@@ -44,7 +44,7 @@ window.Dek = function (ctx) {
   function categories() {
     const value = $('category').value, tile = x => { const b = button('pickTile' + (x.id === value ? ' on' : ''), '', () => ctx.choose('category')(x.id)), i = x.icon(); i.setAttribute('aria-hidden', 'true'); b.title = x.name; b.setAttribute('aria-pressed', x.id === value); b.append(i, el('span', '', x.name)); return b; };
     const add = { id: 'new', name: 'Kategori baru', icon: () => el('span', 'pickIcon', '+') };
-    return [title('Semua kategori', null, button('zoneLink', 'Cari', ctx.search)), ...ctx.groups().flatMap(([name, items]) => { const g = el('div', 'pickTiles'); g.append(...items.map(tile)); return [el('h3', '', name), g]; }), (() => { const g = el('div', 'pickTiles'); g.append(tile(add)); return g; })()];
+    return [title('All Categories', null, button('zoneLink', 'Cari', ctx.search)), ...ctx.groups().flatMap(([name, items]) => { const g = el('div', 'pickTiles'); g.append(...items.map(tile)); return [el('h3', '', name), g]; }), (() => { const g = el('div', 'pickTiles'); g.append(tile(add)); return g; })()];
   }
   const iso = (y, m, d) => new Date(Date.UTC(y, m, d)).toISOString().slice(0, 10);
   function calendar() {
@@ -70,7 +70,7 @@ window.Dek = function (ctx) {
     const total = Math.max(0, Ledger.amountOf($('amount').value) || 0), part = each(), row = (...kids) => { const r = el('div', 'zoneRow'); r.append(...kids); return r; };
     const step = (text, name, run, off) => { const b = button('zoneStep', text, run); b.setAttribute('aria-label', name); b.disabled = off; return b; };
     const back = button('zoneNav', '‹', () => open('more')); back.setAttribute('aria-label', 'Kembali');
-    const out = [title('Patungan', back, button('zoneLink', 'Batalkan', () => dropShare(true))),
+    const out = [title('Split Bill', back, button('zoneLink', 'Batalkan', () => dropShare(true))),
       row(el('span', 'grow', 'Dibagi rata'), step('−', 'Kurangi orang', () => { share.pop(); ctx.sync(); }, share.length < 2), el('b', 'zoneCount', `${share.length + 1} orang`), step('+', 'Tambah orang', () => { share.push(newFriend()); ctx.sync(); }, share.length > 18)),
       row(el('span', 'grow', 'Anda'), el('b', 'num', total ? rp(total - part * share.length) : '–'))];
     share.forEach((f, i) => {
@@ -90,9 +90,9 @@ window.Dek = function (ctx) {
     const same = box.dataset.zone === zone, top = box.scrollTop; box.dataset.zone = zone;
     more.classList.toggle('hide', zone !== 'more');
     const at = zone.startsWith('split:') ? Number(zone.slice(6)) : -1;
-    $('zoneList').replaceChildren(...(zone === 'acc' ? accounts(type === 'transfer' ? 'Dari akun' : 'Akun', ctx.db().accounts, $('account').value, ctx.choose('account'))
-      : zone === 'to' ? accounts('Transfer ke', ctx.targets(), $('to').value, ctx.choose('to')) : zone === 'cat' ? categories() : zone === 'date' ? calendar() : zone === 'split' ? splitting()
-      : at >= 0 && share[at] ? accounts('Uang teman masuk ke', ctx.db().accounts, share[at].to, id => { share[at].to = share[at].back = id; open('split'); }) : []));
+    $('zoneList').replaceChildren(...(zone === 'acc' ? accounts(type === 'transfer' ? 'From Account' : 'Account', ctx.db().accounts, $('account').value, ctx.choose('account'))
+      : zone === 'to' ? accounts('Transfer To', ctx.targets(), $('to').value, ctx.choose('to')) : zone === 'cat' ? categories() : zone === 'date' ? calendar() : zone === 'split' ? splitting()
+      : at >= 0 && share[at] ? accounts('Received In', ctx.db().accounts, share[at].to, id => { share[at].to = share[at].back = id; open('split'); }) : []));
     box.scrollTop = same ? top : 0;
   }
   // Tanda di baris akun: pilihan mana yang sedang terbuka di bawah

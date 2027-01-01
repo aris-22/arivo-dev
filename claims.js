@@ -43,7 +43,7 @@ window.Claims = function (ctx) {
   // Baris kecil di beranda selama ada yang belum diganti
   function renderBanner() {
     const list = Ledger.officePending(ctx.db().transactions);
-    $('claimBanner').classList.toggle('hide', !list.length);
+    $('claimBanner').classList.add('hide');
     $('claimBanner').textContent = `🧾 Menunggu diganti kantor: ${rp(sum(list))} · ${list.length} transaksi`;
   }
 

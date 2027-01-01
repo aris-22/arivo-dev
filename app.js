@@ -188,7 +188,7 @@
     const top = [...list].sort((a, b) => (used.get(b.id) || 0) - (used.get(a.id) || 0) || a.sort - b.sort).slice(0, 8);
     const group = (label, rows) => { const g = document.createElement('optgroup'); g.label = label; g.append(...rows.map(c => new Option(c.name, c.id))); return g; };
     const rest = list.filter(c => !top.includes(c)), groups = [...new Set(rest.map(c => c.grp))];
-    $('category').replaceChildren(new Option('Pilih kategori', ''), group('Sering dipakai', top), ...groups.map(n => group(n, rest.filter(c => c.grp === n))), new Option('+ Kategori baru', 'new'));
+    $('category').replaceChildren(new Option('Pilih kategori', ''), group('Frequent', top), ...groups.map(n => group(n, rest.filter(c => c.grp === n))), new Option('+ Kategori baru', 'new'));
     $('newCatLabel').classList.add('hide');
   }
 
@@ -355,6 +355,23 @@
     $('billCal').href = plan.billCal(b); $('billCal').classList.remove('hide');
     $('billTitle').textContent = 'Edit Bill'; $('billDel').classList.remove('hide'); $('billCancel').classList.remove('hide'); $('billSheet').classList.remove('hide');
   }
+  let paying = null;
+  function payInfo() {
+    const acc = db.accounts.find(x => x.id === $('payAcc').value), v = Ledger.parseAmount($('payAmount').value.trim()) || 0, left = acc ? Ledger.balances(db.accounts, db.transactions)[acc.id] - v : 0;
+    $('payAfter').replaceChildren(el('span', 'mute', acc ? `Saldo ${acc.name} setelah bayar` : ''), el('b', 'num' + (left < 0 ? ' out' : ''), rp(left))); $('payGo').textContent = v ? `Bayar ${rp(v)}` : 'Isi nominal';
+  }
+  function openPay(b, d) {
+    paying = { b, d }; opt($('payAcc'), db.accounts); $('payAcc').value = b.account_id; $('payTitle').textContent = `Pay ${b.name}`; $('payDue').textContent = `Jatuh tempo ${dmy(d.date)}`;
+    $('payAmount').value = b.amount.toLocaleString('id-ID'); $('payDate').value = today(); $('payErr').textContent = ''; payInfo(); popup('paySheet', true); $('payAcc').dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  $('payAmount').addEventListener('input', payInfo); $('payAcc').addEventListener('change', payInfo);
+  $('payEdit').onclick = () => { popup('paySheet', false); fillBill(paying.b); };
+  $('payForm').onsubmit = async ev => {
+    ev.preventDefault(); const { b, d } = paying, amount = Ledger.parseAmount($('payAmount').value.trim()); if (!amount || !$('payDate').value) return void ($('payErr').textContent = 'Lengkapi nominal dan tanggal.');
+    const id = crypto.randomUUID();
+    try { await store.save({ id, date: $('payDate').value, type: 'expense', account_id: $('payAcc').value, to_account_id: null, amount, category_id: b.category_id, vendor: b.name, note: 'Tagihan', bill_id: b.id, bill_month: d.month }); popup('paySheet', false); render(); renderBills(); ux.toast(`${b.name} dibayar · ${rp(amount)}`, async () => { await store.remove(id); setTimeout(renderBills); }); }
+    catch (e) { $('payErr').textContent = 'Gagal mencatat: ' + e.message; }
+  };
   async function pay(bill, due, btn) { // dua kali ketuk agar tidak tercatat tanpa sengaja
     if (btn.dataset.sure !== '1') { btn.dataset.sure = '1'; btn.textContent = 'Yakin?'; return; }
     btn.disabled = true;
@@ -381,32 +398,32 @@
     });
     unpaid.sort((x, y) => x.d.date.localeCompare(y.d.date));
     const due = unpaid.reduce((a, x) => a + x.b.amount, 0), saldo = Object.values(Ledger.balances(db.accounts, db.transactions)).reduce((a, b) => a + b, 0);
-    const info = el('div', 'grid split');
-    const stat = (label, value, cls) => { const c = el('div'); c.append(el('div', 'mute', label), el('div', cls || 'big', value)); return c; };
-    info.append(stat(byPayday ? 'Gajian berikutnya' : 'Periode berikutnya', `${Ledger.daysBetween(now, nextPay)} hari lagi (${dmy(nextPay)})`), stat('Saldo setelah tagihan', rp(saldo - due), 'big' + (saldo < due ? ' out' : '')));
-    $('billSummary').replaceChildren(el('div', 'mute', `Belum dibayar sampai ${until}`), el('div', 'hero', rp(due)), info);
-
-    const row = (b, sub, cls, right) => {
-      const r = el('div', 'row'), left = el('div');
-      left.append(el('div', '', `${b.name} · ${rp(b.amount)}`), el('div', cls, sub)); left.onclick = () => fillBill(b);
-      r.append(left, right); return r;
+    const goals = new Set(db.goals.map(g => g.account_id)), bal = Ledger.balances(db.accounts, db.transactions), held = [...goals].reduce((a, id) => a + (bal[id] || 0), 0);
+    const done = paid.reduce((a, x) => a + x.t.amount, 0), count = paid.length + unpaid.length, free = saldo - held - due;
+    const info = el('div', 'grid split'), stat = (label, value, sub, cls) => { const c = el('div'); c.append(el('div', 'mute', label), el('div', cls || 'big', value), el('div', 'mute', sub)); return c; };
+    info.append(stat(byPayday ? 'Gajian berikutnya' : 'Periode berikutnya', dmy(nextPay), `${Ledger.daysBetween(now, nextPay)} hari lagi`), stat('Sisa setelah tagihan', rp(free), held ? 'di luar tabungan' : 'semua akun', 'big' + (free < 0 ? ' out' : '')));
+    const meter = el('div', 'meter'), fill = el('i'); fill.style.width = (done + due ? done / (done + due) * 100 : 0) + '%'; meter.append(fill);
+    $('billSummary').replaceChildren(el('div', 'mute', `Belum dibayar sampai ${until}`), el('div', 'hero', rp(due)), ...(count ? [meter, el('div', 'mute', `${paid.length} dari ${count} tagihan lunas · ${rp(done)}`)] : []), info);
+    const row = (b, sub, cls, amount, right) => {
+      const r = el('div', 'bRow'), left = el('div', 'bIn'), tx = el('div', 'bTx'), c = pilih.cat(b.category_id), ic = c ? c.icon() : el('span');
+      tx.append(el('div', '', b.name), el('div', cls, sub)); left.append(ic, tx, el('div', 'num', rp(amount))); left.onclick = () => fillBill(b);
+      r.append(left, ...(right ? [right] : [])); return r;
     };
+    const accName = id => (db.accounts.find(a => a.id === id) || {}).name || '';
+    const payBtn = (b, d, text) => { const x = el('button', 'pay', text); x.type = 'button'; x.onclick = () => openPay(b, d); return x; };
     $('billList').replaceChildren(...(unpaid.length ? unpaid.map(({ b, d }) => {
-      const n = Ledger.daysBetween(now, d.date), btn = el('button', 'pay', 'Bayar'); btn.type = 'button'; btn.onclick = () => pay(b, d, btn);
-      return row(b, `${dmy(d.date)} · ${n < 0 ? `terlambat ${-n} hari` : n ? `${n} hari lagi` : 'hari ini'}`, n < 0 ? 'out' : 'mute', btn);
-    }) : [el('p', 'mute', db.bills.length ? `Semua tagihan sampai ${until} sudah dibayar.` : 'Belum ada tagihan. Ketuk + Tambah tagihan.')]));
-    $('billPaid').replaceChildren(...paid.map(({ b, t }) => row(b, `Dibayar ${dmy(t.date)}`, 'in', el('div', 'in', '✓'))));
-    // Periode berikutnya: bisa dibayar lebih awal, tetap tercatat untuk bulan tagihannya
+      const n = Ledger.daysBetween(now, d.date);
+      return row(b, `${n < 0 ? `Terlambat ${-n} hari` : n ? `${n} hari lagi` : 'Hari ini'} · ${accName(b.account_id)}`, n < 0 ? 'mute out' : n <= 3 ? 'mute soon' : 'mute', b.amount, payBtn(b, d, 'Bayar'));
+    }) : [el('p', 'mute', db.bills.length ? `Semua tagihan sampai ${until} sudah dibayar.` : 'Belum ada tagihan. Ketuk + Tagihan.')]));
+    const fold = (id, title, note, rows, open) => { const box = $(id), was = box.querySelector('details'), d = el('details'), s = el('summary', '', title); d.open = was ? was.open : open; s.append(el('span', 'mute', note)); d.append(s, ...rows); box.replaceChildren(...(rows.length ? [d] : [])); };
+    fold('billPaid', `Paid (${paid.length})`, rp(done), paid.map(({ b, t }) => { const r = row(b, `Dibayar ${dmy(t.date)} · ${accName(t.account_id)}`, 'mute', t.amount, el('div', 'in', '✓')); r.classList.add('done'); return r; }), true);
     const later = [];
     db.bills.forEach(b => {
       const d = Ledger.billDues(b, Ledger.addDays(end, 62)).find(x => x.date > end && !db.transactions.some(t => t.bill_id === b.id && t.bill_month === x.month));
       if (d) later.push({ b, d });
     });
     later.sort((x, y) => x.d.date.localeCompare(y.d.date));
-    $('billLater').replaceChildren(...(later.length ? [el('h2', '', 'Periode berikutnya')] : []), ...later.map(({ b, d }) => {
-      const btn = el('button', 'pay', 'Bayar lebih awal'); btn.type = 'button'; btn.onclick = () => pay(b, d, btn);
-      return row(b, `Jatuh tempo ${dmy(d.date)}`, 'mute', btn);
-    }));
+    fold('billLater', `Next Period (${later.length})`, rp(later.reduce((a, x) => a + x.b.amount, 0)), later.map(({ b, d }) => row(b, `${dmy(d.date)} · ${accName(b.account_id)}`, 'mute', b.amount, payBtn(b, d, 'Bayar'))), false);
     $('payday').value = payday;
   }
 
@@ -570,11 +587,11 @@
     const length = Ledger.daysBetween(start, end) + 1, now = today();
     const elapsed = now > end ? length : now < start ? 0 : Ledger.daysBetween(start, now) + 1, left = length - elapsed;
     const spentDays = Array.from({ length: elapsed }, (_, i) => Ledger.addDays(start, i));
-    const routineSum = txs.filter(t => t.period === m && routine(t)).reduce((x, t) => x + t.amount, 0), avg = elapsed ? routineSum / elapsed : 0;
+    const routineSum = txs.filter(t => t.period === m && routine(t)).reduce((x, t) => x + t.amount, 0), steady = Ledger.steadyDaily(data, txs.filter(t => t.period === m && t.type === 'expense'), elapsed, start), avg = steady.daily;
     // Proyeksi: tagihan dihitung sendiri, jadi pembayaran tagihan tidak ikut dirata-rata
     const guess = Ledger.forecast(useSample ? { ...data, bills: [] } : data, txs.filter(t => t.period === m && t.type === 'expense'), now, start, end);
     const tile = (icon, label, value, note, warn) => { const c = el('div', 'card kpi' + (warn ? ' warn' : '')); c.append(el('div', 'mute', `${icon} ${label}`), el('div', 'big', value), el('div', 'mute', note)); return c; };
-    const tiles = [tile('📆', 'Rutin per hari', rp(Math.round(avg)), 'tanpa sewa & dana darurat')];
+    const tiles = [tile('📆', 'Rutin per hari', rp(Math.round(avg)), steady.big.length ? `tanpa ${steady.big.length} belanja besar sekali` : 'tanpa sewa & dana darurat')];
     // Jatah harian memakai rumus yang sama dengan Beranda, hari ini ikut dihitung
     const safeInfo = Ledger.safeDaily(useSample ? { ...data, budgets: [], bills: [] } : data, s.expense, now, start, end), { budget: cap, rest: capLeft, perDay: safe, left: daysLeft } = safeInfo;
     if (!custom && left > 0 && elapsed) {
@@ -593,14 +610,14 @@
     tiles.push(tile('🌱', 'Hari tanpa belanja', `${spentDays.filter(d => !txs.some(t => t.type === 'expense' && t.date === d)).length} hari`, `dari ${elapsed} hari berjalan`));
     $('kpis').replaceChildren(...tiles);
     const showSafe = !custom && left > 0 && elapsed; $('safeBox').classList.toggle('hide', !showSafe);
-    if (showSafe) $('safeRows').replaceChildren(...Ledger.safeLines(safeInfo, data.goals).map(([name, v]) => { const l = el('div', 'line'); l.append(el('span', '', name), el('span', 'num', rp(v))); return l; }));
+    if (showSafe) $('safeRows').replaceChildren(...SafeInfo(safeInfo, data.goals, { el, rp }));
 
     const sums = Array(7).fill(0), counts = Array(7).fill(0);
     spentDays.forEach(d => {
       const w = (new Date(d + 'T00:00').getDay() + 6) % 7; counts[w]++;
       sums[w] += txs.filter(t => t.date === d && routine(t)).reduce((x, t) => x + t.amount, 0);
     });
-    Charts.weekdays($('weekdays'), $('wdRead'), sums.map((v, i) => counts[i] ? v / counts[i] : 0), rp);
+    Charts.weekdays($('weekdays'), $('wdRead'), sums.map((v, i) => counts[i] ? v / counts[i] : 0), rp, counts);
 
     // Bandingkan dengan jumlah hari yang sama di periode lalu agar adil
     const prevStart = rangeFor(prevM).start, prevUntil = Ledger.addDays(prevStart, Math.max(elapsed, 1) - 1);
@@ -869,11 +886,11 @@
       } });
     plan.fillScopes();
     pilih = Pilih({ $, el, db: () => db });
-    [['account', 'Akun'], ['splitAcc', 'Anda bayar dari'], ['oweAcc', 'Masuk ke'], ['claimAccount', 'Diterima di'], ['billAcc', 'Dibayar dari'], ['goalAccount', 'Ikuti saldo akun'], ['ioAccount', 'Akun'], ['fAccount', 'Filter akun', true]].forEach(([id, title, none]) => pilih.account($(id), title, none));
+    [['account', 'Account'], ['splitAcc', 'Paid From'], ['oweAcc', 'Received In'], ['claimAccount', 'Received In'], ['billAcc', 'Paid From'], ['payAcc', 'Paid From'], ['goalAccount', 'Linked Account'], ['ioAccount', 'Account'], ['fAccount', 'Filter Account', true]].forEach(([id, title, none]) => pilih.account($(id), title, none));
     // Tagihan: yang tersering dari catatan pembayaran tagihan, lalu kelompok tagihan
-    pilih.attach($('billCat'), { title: 'Kategori tagihan', item: pilih.cat, freq: true, top: list => pilih.often(list, t => t.type !== 'expense' ? 0 : t.bill_id ? 1000 : (db.categories.find(c => c.id === t.category_id) || {}).grp === 'Bills & Utilities' ? 100 : .001, x => x.group === 'Bills & Utilities' ? 50 : 0) });
+    pilih.attach($('billCat'), { title: 'Bill Category', item: pilih.cat, freq: true, top: list => pilih.often(list, t => t.type !== 'expense' ? 0 : t.bill_id ? 1000 : (db.categories.find(c => c.id === t.category_id) || {}).grp === 'Bills & Utilities' ? 100 : .001, x => x.group === 'Bills & Utilities' ? 50 : 0) });
     const spendGroups = () => { const n = {}; db.transactions.forEach(t => { const c = t.type === 'expense' && db.categories.find(x => x.id === t.category_id); if (c) n['group:' + c.grp] = (n['group:' + c.grp] || 0) + 1; }); return n; };
-    pilih.attach($('budgetScope'), { title: 'Anggaran untuk', search: 'Cari kelompok atau kategori',
+    pilih.attach($('budgetScope'), { title: 'Budget For', search: 'Cari kelompok atau kategori',
       item: (v, text) => { const kind = v.split(':')[0], c = kind === 'category' && db.categories.find(x => x.kind === 'expense' && x.name === text); return { id: v, name: text, group: kind === 'total' ? 'Semua' : kind === 'group' ? 'Per kelompok' : 'Per kategori', icon: () => kind === 'total' ? el('span', 'pickIcon', '💰') : pilih.icon(text, c ? c.grp : text) }; },
       top: list => { const n = spendGroups(); return [...list].sort((a, b) => (b.id === 'total:') - (a.id === 'total:') || (n[b.id] || 0) - (n[a.id] || 0)); } });
     form = Catat({ $, el, rp, split: () => split, pilih, today, db: () => db, type: () => type, editing: () => editing });
@@ -1068,7 +1085,7 @@
     setTimeout(syncNow, 300);
     Phone({ $, el, config: loadSync, online: () => syncNow() });
     const discard = sources => { if (sources.length && loadSync()) call('rejectDrafts', { sumber: sources }).catch(e => note('Gagal membuang draf di server: ' + e.message)); };
-    importer = Importer({ $, pilih, el, ensureCard, discard, split: seed => split.open(seed), settle: (id, x) => split.settle(id, x), dmy, db: () => db, store: () => store, history, refresh: () => render() });
+    importer = Importer({ $, pilih, el, ensureCard, discard, split: seed => split.open(seed), settle: (id, x) => split.settle(id, x), dmy, db: () => db, store: () => store, history, refresh: () => render(), saved: (n, left) => { if (view === 'add') leaveForm(); ux.toast(`${n} draf disimpan${left ? ` · ${left} belum dipilih` : ''}`); } });
     $('login').classList.add('hide'); $('rMonth').value = thisPeriod(); show('home');
     if (damaged) ux.toast(loadSync() ? 'Data di perangkat ini rusak. Mengambil ulang dari Google Sheets.' : 'Data di perangkat ini rusak dan tidak terbaca. Pulihkan dari cadangan di Settings > Impor & ekspor data.', null, 15000);
     $('types').replaceChildren(...Object.entries(TYPES).filter(([t]) => t !== 'save').map(([t, label]) => {

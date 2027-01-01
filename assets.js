@@ -88,9 +88,10 @@ window.Assets = function (ctx) {
     if (list().length) hero.push(el('div', 'mute', `Untung/rugi investasi: ${gainText(inv, cost)}`));
     $('netWorth').replaceChildren(...hero);
 
+    if (!list().length) { const held = [...new Set((db.goals || []).map(g => g.account_id))].reduce((x, id) => x + (bal[id] || 0), 0); info.replaceChildren(stat('Bebas dipakai', rp(cash - held)), stat('Disisihkan', rp(held))); }
     const parts = [['Akun', Math.max(cash, 0)], ...Object.entries(KINDS).map(([k, v]) => [v[0], list().filter(a => a.type === k).reduce((x, a) => x + valueOf(a, a.price), 0)])].filter(p => p[1] > 0);
     const sum = parts.reduce((a, p) => a + p[1], 0), color = i => i < 5 ? `var(--c${i + 1})` : 'var(--other)';
-    $('allocWrap').classList.toggle('hide', !sum);
+    $('allocWrap').classList.toggle('hide', parts.length < 2);
     if (sum) {
       Charts.donut($('allocDonut'), parts.map(([name, v], i) => ({ share: v / sum, color: color(i), label: `${name} ${rp(v)}`, name, value: Math.round(v / sum * 100) + '%' })), window.PRIVATE ? '•••' : 'Rp' + Charts.short(sum));
       $('allocList').replaceChildren(...parts.map(([name, v], i) => {
@@ -120,7 +121,7 @@ window.Assets = function (ctx) {
       });
       const row = el('button', 'card assetRow'), who = el('div', 'who'), left = el('div'), right = el('div', 'right'), flow = el('div', 'mute');
       row.type = 'button'; row.onclick = () => ctx.openAccount(a.id);
-      flow.append(el('span', 'in', '↓ ' + rp(inn)), ' · ', el('span', 'out', '↑ ' + rp(out)));
+      flow.append(...(inn || out ? [inn ? el('span', 'in', 'Masuk ' + rp(inn)) : '', '', inn && out ? el('br') : '', out ? el('span', 'out', 'Keluar ' + rp(out)) : ''] : ['Belum bergerak periode ini']));
       left.append(el('div', '', a.name), flow); who.append(Brand.badge(a.name, true), left);
       right.append(el('div', 'num', rp(bal[a.id]))); row.append(who, right); return row;
     }));
