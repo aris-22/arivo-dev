@@ -1,5 +1,10 @@
 # Riwayat perubahan
 
+## 1.15.2 (1 Jan 2027)
+
+- Draf yang tidak dicentang kembali tampil utuh dan bisa dipilih.
+- Tombol Urungkan tidak lagi keluar layar saat pesannya panjang.
+
 ## 1.15.1 (31 Des 2026)
 
 - Form catat di HP: mengetuk Deskripsi atau Catatan tidak lagi menutupi kolom isian dan tombol Simpan.
