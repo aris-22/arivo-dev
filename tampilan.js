@@ -51,7 +51,7 @@ window.Gaya = (() => {
   // ---------- kerangka
 
   function draw() {
-    let box = $('gaya'); if (!box) { box = el('div'); box.id = 'gaya'; $('home').prepend(box); }
+    let box = $('gaya'); if (!box) { box = el('div'); box.id = 'gaya'; $('home').prepend($('offline'), box); }
     F = facts(); box.replaceChildren(...kartu().filter(Boolean));
     const ids = new Set(F.db.transactions.map(t => t.id)); // belanja baru: tanyakan rasanya sekali, boleh dilewati
     if (known) { const t = F.db.transactions.find(x => !known.has(x.id) && x.type === 'expense' && !L.isClaim(x)); if (t && ids.size === known.size + 1) { if (window.formMood) { moods[t.id] = window.formMood; window.formMood = null; keep(); setTimeout(draw); } } } known = ids;

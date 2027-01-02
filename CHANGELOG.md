@@ -1,5 +1,11 @@
 # Riwayat perubahan
 
+## 1.17.1 (2 Jan 2027)
+
+- Tanda + di tombol catat tepat di tengah lingkaran.
+- Keterangan "Tanpa internet" tampil lagi di atas Home.
+- Kartu di Assets tidak lagi melebar di HP kecil.
+
 ## 1.17.0 (2 Jan 2027)
 
 - Tampilan baru di semua halaman: Home, History, Assets, Bills, Budget, Reports, dan form catat.
