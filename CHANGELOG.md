@@ -1,5 +1,14 @@
 # Riwayat perubahan
 
+## 1.17.0 (2 Jan 2027)
+
+- Tampilan baru di semua halaman: Home, History, Assets, Bills, Budget, Reports, dan form catat.
+- Assets berupa dompet kartu. Geser untuk membalik kartu, tarik ke bawah untuk membuka semuanya, dan atur urutannya.
+- Tiap akun punya desain kartu. Bisa diganti, diberi logo yang sudah terpasang, atau memakai foto kartu sendiri.
+- Bills menunjukkan sisa saldo setelah tiap tagihan. Reports menjawab lima pertanyaan.
+- Perasaan saat belanja bisa dicatat. Untuk sementara hanya tersimpan di perangkat ini, sama seperti desain dan urutan kartu.
+- Tampilan lama tetap ada: Settings, Tampilan.
+
 ## 1.16.0 (2 Jan 2027)
 
 - Draf ada di tombol + dan di atas form catat. Draf yang tidak dicentang tetap tersimpan.

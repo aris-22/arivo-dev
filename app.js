@@ -473,6 +473,7 @@
   }));
   const FIXED = sections.filter(s => s.querySelector('#movers, #donut')); // tetap di kolom kanan
   function balanceReport() {
+    if (window.TAMPILAN_BARU) return; // letaknya diatur tampilan.js
     const [left, right] = $('report').children, free = sections.filter(s => !FIXED.includes(s));
     const place = mask => {
       sections.forEach(s => { const i = free.indexOf(s); (i >= 0 && mask >> i & 1 ? left : right).append(s); });
@@ -958,6 +959,13 @@
       $('pdfBtn').disabled = false;
     };
     home = Home({ $, el, rp, today, cut, db: () => db, show, openHistory, row: txRow, count: (n, k) => ux.count(n, k) });
+    // Tampilan baru (tampilan.js) bekerja lewat pintu ini. Bila gagal dimuat, Arivo kembali ke tampilan lama sendiri.
+    if (window.TAMPILAN_BARU) {
+      window.ARIVO = { db: () => db, rp, today, cut, show, openHistory, row: txRow, pay: openPay, add: kind => { $('fab').click(); setType(kind); }, fillBill, addBill, edit, report: () => lastReport, tx: () => txPage, plan: () => plan, save: (k, r) => store.saveRow(k, r), toast: (t, u) => ux.toast(t, u) };
+      const homeRender = home.render; home.render = () => { homeRender(); if (window.Gaya) try { Gaya.draw(); } catch (e) { window.tampilanGagal(e); } };
+      const load = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error(src + ' tidak termuat')); document.body.append(s); });
+      setTimeout(() => load('kartu.js').then(() => load('tampilan.js')).then(() => { if (!window.Gaya || !window.Halaman) throw new Error('tampilan tidak lengkap'); document.documentElement.classList.remove('tunggu'); }).catch(window.tampilanGagal));
+    } else if (window.TAMPILAN_GAGAL) setTimeout(() => ux.toast('Tampilan baru gagal dimuat, jadi tampilan lama dipakai.'), 800);
     Manage({ $, pilih, db: () => db, store: () => store, changed: () => {
       opt($('account'), db.accounts); opt($('to'), db.accounts); $('to').selectedIndex = Math.min(1, db.accounts.length - 1);
       reset(); if ($('billSheet').classList.contains('hide')) resetBill(); plan.fillScopes(); plan.renderGoals(); render();

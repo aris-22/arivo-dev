@@ -223,5 +223,5 @@ window.Plan = function (ctx) {
     return gcal('Bayar ' + b.name, `${from}/${to}`, b.monthly ? 'RRULE:FREQ=MONTHLY' : 'RRULE:FREQ=DAILY;COUNT=1');
   };
 
-  return { renderBudgets, renderGoals, renderReminders, fillScopes, resetGoal, hint, billCal };
+  return { openBudget, renderBudgets, renderGoals, renderReminders, fillScopes, resetGoal, hint, billCal };
 };

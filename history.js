@@ -181,5 +181,5 @@ window.TxPage = function (ctx) {
   $('filterBtn').onclick = () => $('filterSheet').classList.remove('hide');
   $('fReset').onclick = () => { f = EMPTY(); limit = 100; render(); };
   $('txCsv').onclick = () => ctx.exportCsv(rows);
-  return { render, stopPick, open: preset => { pick = null; f = Object.assign(EMPTY(), preset); limit = 100; $('filterSheet').classList.add('hide'); } };
+  return { state: () => ({ f, rows, shown: visible(), pick, toggle: togglePick, range: range(), limit }), set: o => { Object.assign(f, o); limit = 100; render(); }, more: () => { limit += 100; render(); }, render, stopPick, open: preset => { pick = null; f = Object.assign(EMPTY(), preset); limit = 100; $('filterSheet').classList.add('hide'); } };
 };
